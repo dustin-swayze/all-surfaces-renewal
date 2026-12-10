@@ -3,6 +3,10 @@ import { siteConfig } from '../data/site';
 
 const SITE_URL = 'https://allsurfacefix.com';
 const SCRIPT_ID = 'ld-localbusiness';
+const DAY = '(Mo|Tu|We|Th|Fr|Sa|Su)';
+const OPENING_HOURS_RE = new RegExp(
+  `^${DAY}(-${DAY})?(,${DAY}(-${DAY})?)* \\d{2}:\\d{2}-\\d{2}:\\d{2}$`,
+);
 
 /**
  * Injects a schema.org LocalBusiness JSON-LD block into the <head>.
@@ -34,17 +38,22 @@ export function StructuredData() {
       telephone: siteConfig.phone,
       image: `${SITE_URL}/images/logo.png`,
       priceRange: '$$',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Johnson City',
+        addressRegion: 'TN',
+        addressCountry: 'US',
+      },
     };
 
     if (siteConfig.email) data.email = siteConfig.email;
     if (siteConfig.serviceArea) data.areaServed = siteConfig.serviceArea;
     if (siteConfig.facebookUrl) data.sameAs = [siteConfig.facebookUrl];
-    if (siteConfig.hours) {
-      // Schema.org wants a structured openingHoursSpecification. Since our
-      // `hours` field is free text, we provide both: the raw string as
-      // openingHours (human-readable) and structured days for the common
-      // Mon–Fri 8–5 case. If the format is different, the string still
-      // shows up in the raw JSON-LD.
+    // schema.org `openingHours` must look like "Mo-Fr 08:00-17:00". The site's
+    // hours string is free display text ("Mon-Fri, 8 AM - 5 PM ..."), which
+    // Google flags as invalid, so only pass it through when it already
+    // matches the schema.org format.
+    if (siteConfig.hours && OPENING_HOURS_RE.test(siteConfig.hours)) {
       data.openingHours = siteConfig.hours;
     }
 
@@ -55,7 +64,8 @@ export function StructuredData() {
     const script = document.createElement('script');
     script.id = SCRIPT_ID;
     script.type = 'application/ld+json';
-    script.textContent = JSON.stringify(data);
+    // Escape '<' so a value containing "</script>" can never end the block.
+    script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
     document.head.appendChild(script);
 
     return () => {
