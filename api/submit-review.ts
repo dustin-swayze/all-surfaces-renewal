@@ -1,4 +1,14 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import {
+  ValidationError,
+  describeError,
+  email as emailField,
+  fetchWithTimeout,
+  guardRequest,
+  looksLikeBot,
+  oneOf,
+  text,
+} from "./_lib/guard.js";
 
 /**
  * POST /api/submit-review
@@ -7,46 +17,57 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
  * Runs as a Vercel serverless function — the INGEST_API_KEY never
  * reaches the browser.
  *
- * 1. Validates the honeypot (drops bot submissions silently).
- * 2. Validates field shape and lengths.
- * 3. POSTs to the portfolio review-ingest endpoint → saves the review
+ * 1. Method / content-type / size / Origin / best-effort rate-limit checks.
+ * 2. Honeypot + fill-time check (drops bot submissions silently).
+ * 3. Validates field shape, lengths and allowed values.
+ * 4. POSTs to the portfolio review-ingest endpoint → saves the review
  *    to Supabase with `approved = false` for manual review on the
  *    dswayze.dev dashboard.
  *
  * The customer's view: form submits → quick "thanks, we'll review it"
  * confirmation. Reviews appear publicly only after manual approval.
  */
+
+const PROJECT_TYPES = ["", "Bathtub", "Countertop", "Sink", "Bathroom", "Repair", "Other"] as const;
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
-  }
+  const guarded = guardRequest(req, res, {
+    name: "review",
+    limit: 3,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!guarded) return;
+  const { body, ip } = guarded;
 
-  const body = req.body as Record<string, string>;
-
-  // ── Honeypot check ────────────────────────────────────────────────────────
-  if (body._gotcha && body._gotcha.trim() !== "") {
+  // ── Honeypot + timing ─────────────────────────────────────────────────────
+  if (looksLikeBot(body)) {
     // Silently succeed so bots don't learn
     return res.status(200).json({ success: true });
   }
 
   // ── Read + validate fields ───────────────────────────────────────────────
-  const customerName = (body.customer_name || "").trim();
-  const ratingNum = Number(body.rating);
-  const text = (body.text || "").trim();
-  const email = (body.email || "").trim();
-  const projectType = (body.project_type || "").trim();
-
-  if (!customerName || customerName.length > 80) {
-    return res.status(400).json({ error: "Name is required (max 80 characters)." });
-  }
-  if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
-    return res.status(400).json({ error: "Rating must be between 1 and 5." });
-  }
-  if (!text || text.length < 10 || text.length > 2000) {
-    return res.status(400).json({ error: "Review text must be 10–2000 characters." });
-  }
-  if (email && email.length > 200) {
-    return res.status(400).json({ error: "Email is too long." });
+  let customerName: string, ratingNum: number, reviewText: string, email: string, projectType: string;
+  try {
+    customerName = text(body.customer_name, { label: "Name", required: true, max: 80 });
+    ratingNum = Number(body.rating);
+    if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+      throw new ValidationError("Rating must be between 1 and 5.");
+    }
+    reviewText = text(body.text, {
+      label: "Review text",
+      required: true,
+      min: 10,
+      max: 2000,
+      multiline: true,
+    });
+    email = emailField(body.email);
+    projectType = oneOf(body.project_type, PROJECT_TYPES, "Project type", "");
+  } catch (err) {
+    if (err instanceof ValidationError) {
+      return res.status(400).json({ error: err.message });
+    }
+    console.error("[submit-review] validation failed:", describeError(err));
+    return res.status(500).json({ error: "Something went wrong. Please try again later." });
   }
 
   // ── Forward to portfolio review ingest ────────────────────────────────────
@@ -58,21 +79,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const submitterIp =
-      (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim() ?? null;
-
-    const ingestRes = await fetch(
+    // Key sent as a header too; drop `&key=` once dswayze.dev reads the header.
+    const ingestRes = await fetchWithTimeout(
       `https://dswayze.dev/api/reviews/ingest?source=allsurfacefix.com&key=${encodeURIComponent(ingestKey)}`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Ingest-Key": ingestKey },
         body: JSON.stringify({
           customer_name: customerName,
           rating: ratingNum,
-          text,
+          text: reviewText,
           email: email || null,
           project_type: projectType || null,
-          submitter_ip: submitterIp,
+          submitter_ip: ip === "unknown" ? null : ip,
           source: "Website",
           site: "allsurfacefix.com",
         }),
@@ -82,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.error(`[submit-review] Ingest endpoint returned ${ingestRes.status}`);
     }
   } catch (err) {
-    console.error(`[submit-review] Ingest fetch failed: ${String(err)}`);
+    console.error(`[submit-review] Ingest fetch failed: ${describeError(err)}`);
   }
 
   // Always return success to the user — partial backend failures shouldn't
