@@ -53,7 +53,7 @@ All `VITE_*` variables must also be set in Vercel at **Settings -> Environment V
 | `VITE_LOGO_URL` | /images/logo.png |
 | `VITE_SUPABASE_URL` | https://ellpmojstpafhqrkivkx.supabase.co |
 | `VITE_SUPABASE_ANON_KEY` | Publishable (anon) key - safe to expose to browser |
-| `FORMSPREE_ENDPOINT` | https://formspree.io/f/mwvaybwq (server-side only) |
+| `FORMSPREE_ENDPOINT` | https://formspree.io/f/<form-id> (server-side only) |
 | `INGEST_API_KEY` | Shared secret for portfolio lead ingest (server-side only) |
 
 **Note on Supabase keys:** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are prefixed

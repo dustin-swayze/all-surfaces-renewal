@@ -80,7 +80,7 @@ A hidden `<div>` with a text input named `_gotcha` — visible in the DOM, but h
 Formspree is a third-party form service that accepts HTTP POST requests and relays them as email. The endpoint URL (set in `.env` as `VITE_FORMSPREE_ENDPOINT`) is the specific form's inbox. The URL looks like:
 
 ```
-https://formspree.io/f/mwvaybwq
+https://formspree.io/f/<form-id>
 ```
 
 Free tier is 50 submissions/month, which is plenty for a small business. Formspree handles:

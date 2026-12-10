@@ -22,5 +22,4 @@ export const siteConfig = {
    * Example: '/images/logo.svg'
    */
   logoUrl: import.meta.env.VITE_LOGO_URL ?? '',
-  formspreeEndpoint: import.meta.env.VITE_FORMSPREE_ENDPOINT ?? '',
 } as const;

@@ -8,7 +8,6 @@ interface ImportMetaEnv {
   readonly VITE_SERVICE_AREA?: string;
   readonly VITE_BUSINESS_HOURS?: string;
   readonly VITE_LOGO_URL?: string;
-  readonly VITE_FORMSPREE_ENDPOINT?: string;
 }
 
 interface ImportMeta {
