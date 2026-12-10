@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { StarRatingInput } from '../components/StarRatingInput';
@@ -33,6 +33,8 @@ export function LeaveReview() {
   const [status, setStatus] = useState<Status>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
+  // Time the form was shown; the server drops submissions made implausibly fast.
+  const mountedAt = useRef(Date.now());
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -78,11 +80,13 @@ export function LeaveReview() {
           email: form.email.trim(),
           project_type: form.project_type,
           _gotcha: honeypot,
+          _elapsed: Date.now() - mountedAt.current,
         }),
       });
 
       if (!response.ok) {
-        throw new Error(`Request failed with status ${response.status}`);
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || `Request failed with status ${response.status}`);
       }
 
       setStatus('success');

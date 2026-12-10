@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { services } from '../data/services';
 import type { QuoteRequest } from '../types';
 
@@ -21,6 +21,8 @@ export function QuoteForm() {
   // Honeypot field — real users won't fill this. If it's non-empty on submit,
   // silently treat the submission as success (so bots don't learn) but drop it.
   const [honeypot, setHoneypot] = useState('');
+  // Time the form was shown; the server drops submissions made implausibly fast.
+  const mountedAt = useRef(Date.now());
 
   const update = <K extends keyof QuoteRequest>(key: K, value: QuoteRequest[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -60,11 +62,14 @@ export function QuoteForm() {
           location: form.location || '',
           description: form.description,
           preferredContactMethod: form.preferredContactMethod,
+          _gotcha: honeypot,
+          _elapsed: Date.now() - mountedAt.current,
         }),
       });
 
       if (!response.ok) {
-        throw new Error(`Request failed with status ${response.status}`);
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || `Request failed with status ${response.status}`);
       }
 
       setStatus('success');
