@@ -5,9 +5,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "dev": "node scripts/snapshot-data.mjs && vite",
+    "build": "node scripts/snapshot-data.mjs && tsc -b && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
+    "preview": "node scripts/serve-dist.mjs",
+    "typecheck:api": "tsc --noEmit --strict --skipLibCheck --module nodenext --moduleResolution nodenext --target es2022 --types node api/submit-quote.ts api/submit-review.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

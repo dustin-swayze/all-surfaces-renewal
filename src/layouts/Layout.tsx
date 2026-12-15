@@ -1,20 +1,53 @@
-import { Outlet, ScrollRestoration } from 'react-router-dom';
-import { Navbar } from '../components/Navbar';
-import { Footer } from '../components/Footer';
+import { useEffect, useRef } from 'react';
+import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { SiteHeader } from '../components/site/SiteHeader';
+import { SiteFooter } from '../components/site/SiteFooter';
+import { MobileBar } from '../components/site/MobileBar';
+import { usePageMeta } from '../hooks/usePageMeta';
+import { metaFor } from '../routes';
 
 /**
- * Shared page layout: Navbar on top, page content in the middle,
- * Footer at the bottom. React Router renders the matched page via <Outlet />.
+ * Shared page chrome: skip link, header, <main>, footer and the phone-only
+ * call/quote bar.
+ *
+ * On client-side navigation it scrolls to the top (or to #hash), moves focus
+ * to <main> so screen readers start on the new page, and updates the head.
+ * Back/forward (POP) leaves scrolling to the browser.
  */
 export function Layout() {
+  const { pathname, hash } = useLocation();
+  const navType = useNavigationType();
+  const mainRef = useRef<HTMLElement>(null);
+  const first = useRef(true);
+
+  usePageMeta(metaFor(pathname));
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (navType === 'POP') return;
+    const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    if (target) {
+      target.scrollIntoView();
+    } else {
+      window.scrollTo(0, 0);
+      mainRef.current?.focus({ preventScroll: true });
+    }
+  }, [pathname, hash, navType]);
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <Navbar />
-      <main id="main" className="flex-1">
+    <div className="site">
+      <a href="#main" className="skip">
+        Skip to content
+      </a>
+      <SiteHeader />
+      <main id="main" ref={mainRef} tabIndex={-1}>
         <Outlet />
       </main>
-      <Footer />
-      <ScrollRestoration />
+      <SiteFooter />
+      <MobileBar />
     </div>
   );
 }

@@ -1,22 +1,33 @@
 import { Link } from 'react-router-dom';
-import { usePageMeta } from '../hooks/usePageMeta';
+import { PageIntro } from '../components/site/PageIntro';
+import { siteConfig } from '../data/site';
 
+/**
+ * Rendered for unknown paths. Prerendered as dist/404.html, which Vercel serves
+ * with a real 404 status (no more soft 404s), marked noindex.
+ */
 export function NotFound() {
-  usePageMeta({
-    title: 'Page Not Found | All Surfaces Renewal and Repair',
-    description: 'The page you were looking for doesn\u2019t exist. Return home or request a free quote.',
-  });
-
   return (
-    <section className="section">
-      <div className="container-page text-center">
-        <p className="eyebrow">404</p>
-        <h1 className="mt-2 text-3xl font-bold">Page not found</h1>
-        <p className="mt-3 text-slate-600">The page you&rsquo;re looking for doesn&rsquo;t exist.</p>
-        <Link to="/" className="btn-primary mt-6">
-          Back to home
+    <PageIntro
+      tag="Page not found"
+      title={
+        <>
+          This page <span className="hl">isn&apos;t here</span>
+        </>
+      }
+      lead="The link may be old, or the address may have a typo. These will get you where you were going."
+    >
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link to="/" className="btn btn-brand">
+          Go to the home page
         </Link>
+        <Link to="/gallery" className="btn btn-ghost text-[var(--brand)]">
+          See our work
+        </Link>
+        <a href={siteConfig.tel} className="btn btn-ghost text-[var(--brand)]">
+          Call {siteConfig.phone}
+        </a>
       </div>
-    </section>
+    </PageIntro>
   );
 }

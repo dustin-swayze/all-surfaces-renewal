@@ -1,77 +1,82 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { reviews as staticReviews } from '../data/reviews';
+import { snapshotReviews, type DbReview } from '../data/snapshot';
 import type { Review } from '../types';
 
-interface DbReview {
-  id: string;
-  customer_name: string;
-  rating: number;
-  text: string;
-  source: string | null;
-  featured: boolean | null;
-  display_order: number | null;
-}
-
-/** Map a Supabase row to the Review shape the UI expects. */
-function mapRow(row: DbReview): Review {
+/** Map a reviews row to the shape the UI uses. Rows with no text are skipped. */
+export function mapReviewRow(row: DbReview): Review | null {
+  const text = (row.text ?? '').trim();
+  if (!text) return null;
   return {
-    id:           row.id,
-    customerName: row.customer_name,
-    rating:       row.rating,
-    text:         row.text,
-    source:       (row.source as Review['source']) ?? undefined,
+    id: String(row.id),
+    customerName: (row.customer_name ?? '').trim() || 'Customer',
+    rating: typeof row.rating === 'number' ? row.rating : 0,
+    text,
+    source: row.source ?? undefined,
+    createdAt: row.created_at ?? undefined,
   };
 }
 
+function mapRows(rows: DbReview[]): Review[] {
+  return rows.map(mapReviewRow).filter((x): x is Review => x !== null);
+}
+
+const initialReviews = mapRows(snapshotReviews);
+
 interface UseReviewsResult {
-  reviews:  Review[];
-  loading:  boolean;
-  error:    string | null;
+  reviews: Review[];
+  /** True until the live fetch has answered (or immediately, when Supabase isn't configured). */
+  pending: boolean;
+  error: string | null;
 }
 
 /**
- * Fetches approved reviews for allsurfacefix.com from Supabase, ordered by
- * `display_order`. Falls back to the static `reviews` array if:
- *   - Supabase env vars are not configured, or
- *   - The fetch fails for any reason.
+ * Approved reviews for allsurfacefix.com from Supabase, ordered by
+ * `display_order`, newest first within the same order.
  *
- * Reviews submitted via /leave-review land in Supabase with `approved=false`
- * and only appear here once approved through the dswayze.dev dashboard.
+ * Reviews submitted through /leave-review land with `approved = false` and
+ * only appear once approved on the dswayze.dev dashboard. Nothing here is
+ * ever invented: with no snapshot and no live data the list is empty.
  */
 export function useReviews(): UseReviewsResult {
-  const [reviews, setReviews] = useState<Review[]>(staticReviews);
-  const [loading, setLoading] = useState(!!supabase);
-  const [error,   setError]   = useState<string | null>(null);
+  const [reviews, setReviews] = useState<Review[]>(initialReviews);
+  // Starts false on the server and in the browser (hydration must match);
+  // the effect flips it while the live fetch is in flight.
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!supabase) return; // no client — keep static fallback
-
+    if (!supabase) return;
     let cancelled = false;
+    setPending(true);
 
     supabase
       .from('reviews')
-      .select('id, customer_name, rating, text, source, featured, display_order')
+      .select('id, customer_name, rating, text, source, featured, display_order, created_at')
       .eq('site', 'allsurfacefix.com')
       .eq('approved', true)
       .order('display_order', { ascending: true })
-      .order('created_at',    { ascending: false })
+      .order('created_at', { ascending: false })
       .then(({ data, error: fetchError }) => {
         if (cancelled) return;
+        setPending(false);
         if (fetchError) {
-          console.error('[reviews] Supabase fetch error:', fetchError.message);
           setError(fetchError.message);
-          // keep static fallback already in state
-        } else if (data && data.length > 0) {
-          setReviews((data as DbReview[]).map(mapRow));
+          return;
         }
-        // If data is empty we keep the static items — nothing approved yet.
-        // (The static array is empty by default, so the empty state renders.)
-        setLoading(false);
+        const live = mapRows((data ?? []) as DbReview[]);
+        if (live.length === 0) return;
+        setReviews((prev) =>
+          prev.length === live.length && prev.every((r, i) => r.id === live[i].id && r.text === live[i].text)
+            ? prev
+            : live,
+        );
       });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  return { reviews, loading, error };
+  return { reviews, pending, error };
 }

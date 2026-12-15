@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { StarRatingInput } from '../components/StarRatingInput';
-import { usePageMeta } from '../hooks/usePageMeta';
 
 type Status = 'idle' | 'submitting' | 'success' | 'error';
 
@@ -23,12 +22,6 @@ const initialForm: FormState = {
 };
 
 export function LeaveReview() {
-  usePageMeta({
-    title: 'Leave a Review | All Surfaces Renewal and Repair',
-    description:
-      'Share your experience with All Surfaces Renewal and Repair. Reviews help other customers and let us know how we did.',
-  });
-
   const [form, setForm] = useState<FormState>(initialForm);
   const [status, setStatus] = useState<Status>('idle');
   const [errorMessage, setErrorMessage] = useState('');

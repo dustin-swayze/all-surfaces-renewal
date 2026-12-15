@@ -1,53 +1,55 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { galleryItems as staticItems } from '../data/galleryItems';
-import type { GalleryItem, GalleryCategory } from '../types';
+import { snapshotGallery, type DbGalleryItem } from '../data/snapshot';
+import type { GalleryCategory, GalleryItem } from '../types';
 
-interface DbGalleryItem {
-  id: string;
-  title: string;
-  category: string;
-  description: string | null;
-  before_image_url: string | null;
-  after_image_url: string;
-  display_order: number;
-}
+const CATEGORIES: GalleryCategory[] = ['bathtub', 'countertop', 'sink', 'bathroom', 'repair', 'other'];
 
-/** Map a Supabase row to the GalleryItem shape the UI expects. */
-function mapRow(row: DbGalleryItem): GalleryItem {
+/** Map a gallery_items row to the shape the UI uses. Rows without an after photo are skipped. */
+export function mapGalleryRow(row: DbGalleryItem): GalleryItem | null {
+  if (!row.after_image_url) return null;
+  const category = CATEGORIES.includes(row.category as GalleryCategory)
+    ? (row.category as GalleryCategory)
+    : 'other';
   return {
-    id:           row.id,
-    title:        row.title,
-    category:     row.category as GalleryCategory,
-    description:  row.description ?? undefined,
-    beforeImage:  row.before_image_url ?? undefined,
-    afterImage:   row.after_image_url,
+    id: String(row.id),
+    title: (row.title ?? '').trim() || 'Refinishing project',
+    category,
+    description: row.description?.trim() || undefined,
+    beforeImage: row.before_image_url ?? undefined,
+    afterImage: row.after_image_url,
   };
 }
 
+function mapRows(rows: DbGalleryItem[]): GalleryItem[] {
+  return rows.map(mapGalleryRow).filter((x): x is GalleryItem => x !== null);
+}
+
+const initialItems = (() => {
+  const fromSnapshot = mapRows(snapshotGallery);
+  return fromSnapshot.length > 0 ? fromSnapshot : staticItems;
+})();
+
 interface UseGalleryItemsResult {
-  items:   GalleryItem[];
-  loading: boolean;
-  error:   string | null;
+  items: GalleryItem[];
+  error: string | null;
 }
 
 /**
- * Fetches gallery items for allsurfacefix.com from Supabase, ordered by
- * `display_order`.  Falls back to the static `galleryItems` array if:
- *   - Supabase env vars are not configured, or
- *   - The fetch fails for any reason.
+ * Gallery items for allsurfacefix.com from Supabase (`gallery_items`, ordered
+ * by `display_order`), the table the dswayze.dev dashboard writes to.
  *
- * This means the site always renders something, even in local dev without
- * the env vars set.
+ * Starts from the build-time snapshot (or the static photos when there is no
+ * snapshot), identical on the server and in the browser, then refreshes from
+ * Supabase after hydration. A failed or empty fetch keeps what is shown.
  */
 export function useGalleryItems(): UseGalleryItemsResult {
-  const [items,   setItems]   = useState<GalleryItem[]>(staticItems);
-  const [loading, setLoading] = useState(!!supabase);
-  const [error,   setError]   = useState<string | null>(null);
+  const [items, setItems] = useState<GalleryItem[]>(initialItems);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!supabase) return; // no client — keep static fallback
-
+    if (!supabase) return;
     let cancelled = false;
 
     supabase
@@ -58,18 +60,25 @@ export function useGalleryItems(): UseGalleryItemsResult {
       .then(({ data, error: fetchError }) => {
         if (cancelled) return;
         if (fetchError) {
-          console.error('[gallery] Supabase fetch error:', fetchError.message);
           setError(fetchError.message);
-          // keep static fallback already in state
-        } else if (data && data.length > 0) {
-          setItems((data as DbGalleryItem[]).map(mapRow));
+          return;
         }
-        // If data is empty we keep the static items — nothing approved yet
-        setLoading(false);
+        const live = mapRows((data ?? []) as DbGalleryItem[]);
+        if (live.length === 0) return;
+        setItems((prev) => (sameIds(prev, live) ? prev : live));
       });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  return { items, loading, error };
+  return { items, error };
+}
+
+function sameIds(a: GalleryItem[], b: GalleryItem[]) {
+  return (
+    a.length === b.length &&
+    a.every((x, i) => x.id === b[i].id && x.afterImage === b[i].afterImage && x.title === b[i].title)
+  );
 }

@@ -1,45 +1,38 @@
 import { useEffect } from 'react';
+import { canonicalFor, type RouteMeta } from '../routes';
 
-interface PageMetaOptions {
-  /** Page title. Shown in the browser tab and in Google search results. */
-  title: string;
-  /** Meta description. Shown in Google search result snippets. Keep under 160 chars. */
-  description?: string;
+/** Set (or remove, with null) one head tag, creating it if needed. */
+function upsert(tag: 'meta' | 'link', key: 'name' | 'property' | 'rel', keyValue: string, attr: string, value: string | null) {
+  let el = document.head.querySelector<HTMLElement>(`${tag}[${key}="${keyValue}"]`);
+  if (value === null) {
+    el?.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement(tag);
+    el.setAttribute(key, keyValue);
+    document.head.appendChild(el);
+  }
+  el.setAttribute(attr, value);
 }
 
-const DEFAULT_TITLE =
-  'All Surfaces Renewal and Repair — Bathtub, Countertop & Sink Refinishing | Tri-Cities';
-
 /**
- * Updates `document.title` and `meta[name="description"]` on route change.
- *
- * Social-share previews (Facebook, iMessage, etc.) read tags from the initial
- * HTML and do NOT run JavaScript, so the defaults baked into `index.html`
- * cover those cases. This hook handles browser tabs, bookmarks, and Google
- * — all of which respect client-side updates.
+ * Keeps the head in step with the page on client-side navigation. The first
+ * load already has the right tags in the prerendered HTML (scripts/prerender.mjs);
+ * this only updates them when React Router changes the page without a reload.
  */
-export function usePageMeta({ title, description }: PageMetaOptions) {
+export function usePageMeta(meta: RouteMeta) {
   useEffect(() => {
-    const previousTitle = document.title;
-    document.title = title;
-
-    let previousDescription: string | null = null;
-    let meta: HTMLMetaElement | null = null;
-    if (description) {
-      meta = document.querySelector('meta[name="description"]');
-      if (meta) {
-        previousDescription = meta.getAttribute('content');
-        meta.setAttribute('content', description);
-      }
-    }
-
-    return () => {
-      // Restore to the HTML defaults when the component unmounts. Prevents
-      // stale tags lingering on route changes or if the component re-mounts.
-      document.title = previousTitle || DEFAULT_TITLE;
-      if (meta && previousDescription !== null) {
-        meta.setAttribute('content', previousDescription);
-      }
-    };
-  }, [title, description]);
+    const indexable = meta.index !== false;
+    const canonical = indexable ? canonicalFor(meta) : null;
+    document.title = meta.title;
+    upsert('meta', 'name', 'description', 'content', meta.description);
+    upsert('meta', 'name', 'robots', 'content', indexable ? 'index, follow' : 'noindex');
+    upsert('link', 'rel', 'canonical', 'href', canonical);
+    upsert('meta', 'property', 'og:title', 'content', meta.title);
+    upsert('meta', 'property', 'og:description', 'content', meta.description);
+    upsert('meta', 'property', 'og:url', 'content', canonical);
+    upsert('meta', 'name', 'twitter:title', 'content', meta.title);
+    upsert('meta', 'name', 'twitter:description', 'content', meta.description);
+  }, [meta]);
 }

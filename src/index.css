@@ -2,64 +2,1176 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  All Surfaces Renewal: Dec 2026 redesign.
+
+  Brand is fixed: deep blue #1e3a5f / #152a47 and the amber accent #d97706,
+  which marks only each page's thin highlight and the one main button in view.
+  Contrast ratios are noted next to each colour.
+
+  Motion rules (docs/redesign-build-2026-12.md has the full table):
+  - everything that moves is inside @media (prefers-reduced-motion: no-preference);
+  - only transform, opacity and clip-path are animated (no layout shift);
+  - feedback 120–200ms, entrances 250–450ms, one signature moment per page;
+  - scroll-driven effects sit inside @supports, so content is always visible;
+  - nothing here hides content before an animation runs.
+  The CSP is `style-src 'self'`: no inline styles anywhere. Components that
+  need a live value (the slider position) set a custom property via CSSOM.
+*/
+
+/* The before/after divider position. Registered so the one-time hint on the
+   home page can animate it smoothly. */
+@property --pos {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
 @layer base {
+  :root {
+    --ink: #18222e; /* 15:1 on paper */
+    --muted: #46515e; /* 7.6:1 on paper, 8.1:1 on white */
+    --paper: #faf8f4;
+    --brand: #1e3a5f; /* white on brand 11.5:1 */
+    --brand-dark: #152a47;
+    --brand-card: #23446c; /* #dfe6ef on it 7.9:1 */
+    --accent: #d97706; /* #111 on accent 5.9:1; never used for text on light */
+    --line: #ddd6ca; /* decorative rules only */
+    --field: #7a8491; /* input borders, 3.8:1 on white */
+    --error: #b42318; /* 6.6:1 on white */
+    --on-dark: #dfe6ef; /* 9.3:1 on brand */
+    --on-dark-muted: #c9d4e3; /* 7.7:1 on brand, 9.6:1 on brand-dark */
+    --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --shadow-photo: 0 1px 2px rgba(15, 23, 42, 0.16), 0 18px 40px -18px rgba(15, 23, 42, 0.45);
+  }
+
   html {
-    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  @media (max-width: 767px) {
+    /* focus and in-page jumps never land under the bottom call bar */
+    html {
+      scroll-padding-bottom: 6rem;
+    }
   }
 
   body {
-    @apply bg-surface text-slate-800 font-sans antialiased;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: theme('fontFamily.sans');
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1,
   h2,
-  h3,
-  h4 {
-    @apply text-brand tracking-tight;
+  h3 {
+    font-family: theme('fontFamily.serif');
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+  .on-dark :focus-visible {
+    outline-color: #fff;
+  }
+  /* <main> takes focus after client-side navigation so screen readers start on the new page */
+  #main:focus {
+    outline: none;
+  }
+
+  ::selection {
+    background: #fde9c8;
+    color: var(--ink);
   }
 }
 
 @layer components {
-  .container-page {
-    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+  .site {
+    overflow-x: clip;
+  }
+  @media (max-width: 767px) {
+    .site {
+      padding-bottom: 5.25rem; /* room for the bottom call bar */
+    }
   }
 
+  .skip {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+  }
+  .skip:focus {
+    left: 1rem;
+    top: 1rem;
+    z-index: 60;
+    background: #fff;
+    padding: 0.75rem 1rem;
+    font-weight: 650;
+  }
+
+  .site-header {
+    position: relative;
+    z-index: 30;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .lead {
+    font-size: 1.15rem;
+    color: var(--muted);
+    max-width: 36rem;
+  }
+  .on-dark .lead {
+    color: var(--on-dark);
+  }
+  .tap {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .tag {
+    font: 600 0.78rem/1.2 theme('fontFamily.sans');
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .on-dark .tag {
+    color: var(--on-dark-muted);
+  }
+
+  /* the one highlighted phrase per page: a thin stroke just under the baseline */
+  .hl {
+    background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 94% / 100% 0.14em;
+    padding-bottom: 0.04em;
+  }
+
+  /* ---------------------------------------------------------------- buttons */
   .btn {
-    @apply inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold transition
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-light;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.75rem 1.25rem;
+    border-radius: 6px;
+    font-weight: 650;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    text-align: center;
+  }
+  .btn-main {
+    background: var(--accent);
+    color: #111;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 8px 20px -8px rgba(120, 60, 0, 0.45);
+  }
+  .btn-brand {
+    background: var(--brand);
+    color: #fff;
+  }
+  .btn-light {
+    background: #fff;
+    color: var(--brand);
+  }
+  .btn-ghost {
+    border: 2px solid currentColor;
+  }
+  .btn[aria-disabled='true'],
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 
-  .btn-primary {
-    @apply btn bg-brand text-white hover:bg-brand-dark shadow-card hover:shadow-hover;
+  /* ------------------------------------------------------------- navigation */
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    font-weight: 550;
+    text-decoration: none;
+  }
+  .nav-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  [aria-current='page'] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+    font-weight: 700;
+  }
+  .btn[aria-current='page'] {
+    text-decoration: none;
+  }
+  .menu summary {
+    list-style: none;
+  }
+  .menu summary::-webkit-details-marker {
+    display: none;
+  }
+  .menu .when-open {
+    display: none;
+  }
+  .menu[open] .when-open {
+    display: inline;
+  }
+  .menu[open] .when-closed {
+    display: none;
+  }
+  .menu-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 30;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 18px 30px -18px rgba(15, 23, 42, 0.35);
+  }
+  .menu-panel a {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    padding: 0 1.25rem;
+    border-top: 1px solid var(--line);
+    font-weight: 600;
+    text-decoration: none;
   }
 
-  .btn-accent {
-    @apply btn bg-accent text-white hover:bg-accent-dark shadow-card hover:shadow-hover;
+  /* ------------------------------------------- depth: offset block + shadow */
+  .photo-stack {
+    position: relative;
+    isolation: isolate;
+  }
+  .photo-stack::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: translate(14px, 14px);
+    background: var(--brand);
+    border-radius: 4px;
+  }
+  @media (min-width: 768px) {
+    .photo-stack::before {
+      transform: translate(22px, 22px);
+    }
+  }
+  .photo {
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #e9e4da;
+    box-shadow: var(--shadow-photo);
+  }
+  .photo > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .photo-label {
+    position: absolute;
+    left: 0.5rem;
+    top: 0.5rem;
+    background: #fff;
+    color: var(--ink);
+    font: 600 0.75rem/1 theme('fontFamily.sans');
+    padding: 0.4rem 0.55rem;
+    border-radius: 3px;
   }
 
-  .btn-secondary {
-    @apply btn border border-brand/20 bg-white text-brand hover:bg-surface-muted;
+  /* the trade motif: a faint tile grid behind page headers */
+  .tile-motif {
+    background-image: linear-gradient(rgba(30, 58, 95, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30, 58, 95, 0.06) 1px, transparent 1px);
+    background-size: 56px 56px;
   }
 
-  .card {
-    @apply rounded-2xl border border-surface-border bg-white shadow-card;
+  /* ------------------------------------------------------- cards and lists */
+  .card-overlap {
+    position: relative;
+    margin-top: -2rem;
+    background: #fff;
+    border-radius: 4px;
+    padding: 1.75rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 24px 50px -24px rgba(15, 23, 42, 0.45);
+  }
+  @media (min-width: 768px) {
+    .card-overlap {
+      padding: 2.5rem;
+    }
+  }
+  .card-plain {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1.5rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1), 0 18px 40px -24px rgba(15, 23, 42, 0.35);
+  }
+  .town {
+    border: 1.5px solid var(--line);
+    border-radius: 4px;
+    padding: 0.5rem 1rem;
+    font-weight: 650;
+    background: var(--paper);
+  }
+  .town-dark {
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    border-radius: 4px;
+    padding: 0.75rem 1rem;
+    font-weight: 650;
+  }
+  .town-dashed {
+    border-style: dashed;
+    font-weight: 500;
+    color: var(--on-dark);
+  }
+  .num {
+    font-family: theme('fontFamily.serif');
+    font-size: 1.5rem;
+    color: var(--on-dark-muted);
+  }
+  .ticks li {
+    position: relative;
+    padding-left: 1.4rem;
+    margin-top: 0.45rem;
+  }
+  .ticks li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.62em;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--brand);
+  }
+  .on-dark .ticks li::before {
+    background: #fff;
+  }
+  .steps {
+    counter-reset: step;
+  }
+  .steps li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 3rem;
+    margin-top: 1.1rem;
+  }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: -0.1rem;
+    width: 2rem;
+    height: 2rem;
+    display: grid;
+    place-items: center;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    font: 600 1rem/1 theme('fontFamily.serif');
+  }
+  .stars {
+    letter-spacing: 0.15em;
+    color: var(--ink);
+  }
+  .placeholder {
+    border: 2px dashed var(--line);
+    border-radius: 4px;
+    padding: 1.25rem;
+    color: var(--muted);
+    font-family: theme('fontFamily.serif');
+    font-size: 1.15rem;
+  }
+  .on-dark .placeholder {
+    border-color: rgba(255, 255, 255, 0.45);
+    color: var(--on-dark);
   }
 
-  .section {
-    @apply py-16 sm:py-20;
+  /* chips: gallery filters and in-page links; 44px targets */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 0.95rem;
+    border: 1.5px solid var(--field);
+    border-radius: 999px;
+    background: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .chip[aria-pressed='true'] {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+  }
+  .chip-count {
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .chip[aria-pressed='true'] .chip-count {
+    color: var(--on-dark-muted);
   }
 
-  .section-muted {
-    @apply bg-surface-muted;
+  /* ------------------------------------------------------------------ forms */
+  .field {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
   }
-
-  .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-widest text-accent;
+  .field-label {
+    font-weight: 650;
   }
-
+  .field-hint {
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  .field-err {
+    color: var(--error);
+    font-weight: 600;
+  }
   .input {
-    @apply block w-full rounded-lg border border-surface-border bg-white px-3 py-2.5 text-sm text-slate-800
-           shadow-sm transition placeholder:text-slate-400
-           focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.6rem 0.75rem;
+    border: 1.5px solid var(--field);
+    border-radius: 4px;
+    background: #fff;
+    font: inherit;
+    color: var(--ink);
+  }
+  .input[aria-invalid='true'] {
+    border: 3px solid var(--error);
+  }
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 48px;
+    padding: 0 1rem;
+    border: 1.5px solid var(--field);
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .choice input {
+    width: 1.2rem;
+    height: 1.2rem;
+    accent-color: var(--brand);
+  }
+  .choice:has(input:checked) {
+    border-color: var(--brand);
+    box-shadow: inset 0 0 0 1px var(--brand);
+  }
+  .err-summary {
+    border: 3px solid var(--error);
+    border-radius: 4px;
+    background: #fff;
+    padding: 1rem 1.25rem;
+  }
+  .ok-panel {
+    border: 3px solid var(--brand);
+    border-radius: 4px;
+    background: #fff;
+    padding: 1.25rem 1.5rem;
+  }
+
+  /* Stepped quote form. Every step stays in the DOM (inactive ones are [hidden]),
+     so typed values survive and FormData sees all fields. */
+  .stepper-head {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .progress {
+    position: relative;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .progress-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--brand);
+    border-radius: inherit;
+    transform-origin: left center;
+    transform: scaleX(0.3333);
+  }
+  .progress-fill[data-step='2'] {
+    transform: scaleX(0.6667);
+  }
+  .progress-fill[data-step='3'],
+  .progress-fill[data-step='done'] {
+    transform: scaleX(1);
+  }
+  .step-panel {
+    display: grid;
+    gap: 1.5rem;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .step-panel[hidden] {
+    display: none;
+  }
+  .step-title:focus {
+    outline: none;
+  }
+  .step-title:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+  /* success tick: drawn by clip-path, not by animating the stroke */
+  .tick {
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--brand);
+  }
+
+  /* ---------------------------------------------- phones: call + quote bar */
+  .mobile-bar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: #fff;
+    border-top: 1px solid var(--line);
+  }
+  @media (min-width: 768px) {
+    .mobile-bar {
+      display: none;
+    }
+  }
+
+  /* ---------------------------------------------- before/after comparison */
+  .ba-frame {
+    --pos: 50%;
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #e9e4da;
+    box-shadow: var(--shadow-photo);
+    touch-action: pan-y; /* vertical swipes still scroll the page */
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: ew-resize;
+  }
+  .ba-layer {
+    position: absolute;
+    inset: 0;
+  }
+  .ba-layer img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+  .ba-before {
+    clip-path: inset(0 calc(100% - var(--pos)) 0 0);
+  }
+  .ba-label {
+    position: absolute;
+    top: 0.6rem;
+    background: #fff;
+    color: var(--ink);
+    font: 650 0.78rem/1 theme('fontFamily.sans');
+    letter-spacing: 0.02em;
+    padding: 0.45rem 0.6rem;
+    border-radius: 3px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+  }
+  .ba-before .ba-label {
+    left: 0.6rem;
+  }
+  .ba-after .ba-label {
+    right: 0.6rem;
+  }
+  /* the divider: a full-size box moved by its own width, so translateX(var(--pos))
+     puts its left edge at the right spot (transform only, no layout) */
+  .ba-divider {
+    position: absolute;
+    inset: 0;
+    transform: translateX(var(--pos));
+    pointer-events: none;
+  }
+  .ba-divider::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -1px;
+    width: 2px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.18);
+  }
+  .ba-knob {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 46px;
+    height: 46px;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--brand);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25), 0 8px 18px -6px rgba(15, 23, 42, 0.45);
+  }
+  .ba-knob svg {
+    width: 26px;
+    height: 26px;
+  }
+  .ba-frame:has(.ba-range:focus-visible) .ba-knob {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px #fff;
+  }
+  /* the real control: a native range input, visually hidden but focusable */
+  .ba-range {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .ba-help {
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+
+  /* --------------------------------------------- service cards (home band) */
+  .svc-card {
+    position: relative;
+    display: flex;
+    gap: 1.1rem;
+    height: 100%;
+    padding: 1.4rem 1.4rem 1.5rem;
+    border-radius: 6px;
+    background: var(--brand-card);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .svc-card::after {
+    /* the hover shadow, faded in with opacity rather than animating box-shadow */
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 18px 36px -14px rgba(5, 12, 24, 0.65);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .svc-card a {
+    text-decoration: none;
+  }
+  .svc-card a::before {
+    /* whole card is the link's hit area */
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+  }
+  .svc-card:hover a,
+  .svc-card a:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .svc-card:has(a:focus-visible) {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+  .svc-card a:focus-visible {
+    outline: none;
+  }
+  .svc-card:hover::after,
+  .svc-card:has(a:focus-visible)::after {
+    opacity: 1;
+  }
+
+  /* -------------------------------- how it works: steps joined by a line */
+  .process {
+    position: relative;
+    display: grid;
+    gap: 2rem;
+    view-timeline: --process block;
+  }
+  .process::before,
+  .process::after {
+    content: '';
+    position: absolute;
+    left: calc(1.25rem - 1px);
+    top: 1.25rem;
+    bottom: 1.25rem;
+    width: 2px;
+    background: var(--line);
+  }
+  .process::after {
+    background: var(--brand);
+    transform-origin: top center;
+  }
+  .on-dark .process::before {
+    background: rgba(255, 255, 255, 0.25);
+  }
+  .on-dark .process::after {
+    background: #fff;
+  }
+  .process-step {
+    position: relative;
+    padding-left: 3.75rem;
+  }
+  .process-dot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    width: 2.5rem;
+    height: 2.5rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 2px solid var(--brand);
+    background: var(--paper);
+    color: var(--brand);
+    font: 650 1.05rem/1 theme('fontFamily.serif');
+  }
+  .process-dot::after {
+    /* the filled state, shown when the line reaches the step */
+    content: attr(data-n);
+    position: absolute;
+    inset: -2px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--brand);
+    color: #fff;
+  }
+  .on-dark .process-dot {
+    border-color: #fff;
+    background: var(--brand);
+    color: #fff;
+  }
+  .on-dark .process-dot::after {
+    background: #fff;
+    color: var(--brand);
+  }
+  .process-body {
+    color: var(--muted);
+  }
+  .on-dark .process-body {
+    color: var(--on-dark);
+  }
+  @media (min-width: 768px) {
+    .process {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 3rem;
+    }
+    .process::before,
+    .process::after {
+      top: calc(1.25rem - 1px);
+      bottom: auto;
+      left: 1.25rem;
+      right: calc((100% - 6rem) / 3 - 1.25rem);
+      width: auto;
+      height: 2px;
+    }
+    .process::after {
+      transform-origin: left center;
+    }
+    .process-step {
+      padding-left: 0;
+      padding-top: 3.5rem;
+    }
+  }
+
+  /* --------------------------------------------- reviews: a swipeable rail */
+  .rail {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0;
+    scrollbar-width: thin;
+    padding: 0.25rem 0.25rem 1rem;
+    margin: -0.25rem -0.25rem 0;
+  }
+  .rail > ul {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(86%, 25rem);
+    gap: 1.25rem;
+  }
+  .rail > ul > li {
+    scroll-snap-align: start;
+  }
+  .review-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--ink);
+    border-radius: 4px;
+    padding: 1.4rem 1.4rem 1.25rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 14px 30px -22px rgba(15, 23, 42, 0.4);
+  }
+  .review-card blockquote {
+    flex: 1;
+  }
+  .rail-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 2px solid var(--brand);
+    color: var(--brand);
+    background: #fff;
+    cursor: pointer;
+  }
+  .rail-btn[aria-disabled='true'] {
+    border-color: var(--line);
+    color: var(--field);
+    cursor: default;
+  }
+  .rail-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* ---------------------------------------------------- gallery + lightbox */
+  .job-open {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    border-radius: 4px;
+    cursor: zoom-in;
+    background: transparent;
+  }
+  .job-open:focus-visible {
+    outline-offset: 4px;
+  }
+  .job-media {
+    position: relative;
+  }
+  .job-hint {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--brand);
+    color: #fff;
+    font: 650 0.8rem/1 theme('fontFamily.sans');
+    padding: 0.5rem 0.65rem;
+    border-radius: 3px;
+    pointer-events: none;
+  }
+  .lightbox {
+    width: min(94vw, 64rem);
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.6);
+  }
+  .lightbox::backdrop {
+    background: rgba(10, 18, 30, 0.78);
+  }
+  .lightbox-inner {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+  }
+  @media (min-width: 768px) {
+    .lightbox-inner {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+      align-items: start;
+      gap: 1.5rem;
+      padding: 1.5rem;
+    }
+  }
+  .lightbox-media {
+    margin-inline: auto;
+    width: 100%;
+  }
+  .lightbox-media .ba-frame,
+  .lightbox-media .photo {
+    max-height: 72svh;
+    margin-inline: auto;
+  }
+}
+
+/* ======================================================================
+   Motion. Nothing below runs when the visitor asks for reduced motion.
+   ====================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* feedback: 160ms */
+  .btn,
+  .chip,
+  .rail-btn {
+    transition: transform 160ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out;
+  }
+  .btn:hover:not([aria-disabled='true']):not(:disabled) {
+    transform: translateY(-2px);
+  }
+  .btn:active:not([aria-disabled='true']):not(:disabled) {
+    transform: translateY(0);
+    transition-duration: 80ms;
+  }
+  .rail-btn:hover:not([aria-disabled='true']) {
+    transform: translateY(-2px);
+  }
+  .arrow-link .arr {
+    display: inline-block;
+    transition: transform 160ms ease-out;
+  }
+  .arrow-link:hover .arr,
+  .arrow-link:focus-visible .arr {
+    transform: translateX(4px);
+  }
+
+  /* service cards lift; the shadow fades in (opacity), the card moves (transform) */
+  .svc-card {
+    transition: transform 180ms ease-out;
+  }
+  .svc-card::after {
+    transition: opacity 180ms ease-out;
+  }
+  .svc-card:hover,
+  .svc-card:has(a:focus-visible) {
+    transform: translateY(-4px);
+  }
+  .svc-card .arr {
+    display: inline-block;
+    transition: transform 180ms ease-out;
+  }
+  .svc-card:hover .arr,
+  .svc-card:has(a:focus-visible) .arr {
+    transform: translateX(4px);
+  }
+
+  /* entrance: the page's highlight draws once, 450ms, after the headline is up */
+  .hl {
+    animation: hl-draw 450ms var(--ease-out) 250ms both;
+  }
+  @keyframes hl-draw {
+    from {
+      background-size: 0% 0.14em;
+    }
+  }
+
+  /* entrance: the mobile menu panel settles in */
+  .menu[open] .menu-panel {
+    animation: drop-in 220ms var(--ease-out);
+  }
+  @keyframes drop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+
+  /* entrance: content rises into place as it scrolls into view (CSS only) */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+    }
+
+    /* how it works: the line draws down (phones) or across (wider) as the
+       steps scroll through, and each number fills when the line reaches it */
+    .process::after {
+      animation: draw-y linear both;
+      animation-timeline: --process;
+      animation-range: cover 18% cover 48%;
+    }
+    .process-dot::after {
+      animation: dot-fill linear both;
+      animation-timeline: --process;
+    }
+    .process-step:nth-child(1) .process-dot::after {
+      animation-range: cover 17% cover 20%;
+    }
+    .process-step:nth-child(2) .process-dot::after {
+      animation-range: cover 31% cover 34%;
+    }
+    .process-step:nth-child(3) .process-dot::after {
+      animation-range: cover 46% cover 49%;
+    }
+    @media (min-width: 768px) {
+      .process::after {
+        animation-name: draw-x;
+      }
+    }
+    @keyframes draw-y {
+      from {
+        transform: scaleY(0);
+      }
+    }
+    @keyframes draw-x {
+      from {
+        transform: scaleX(0);
+      }
+    }
+    @keyframes dot-fill {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+
+  /* signature (home only, once, 1.1s): the divider glides right and back, so
+     it's clear the photo can be compared. Stops the moment someone touches it. */
+  .ba.is-hinting .ba-frame {
+    animation: ba-hint 1100ms cubic-bezier(0.37, 0, 0.2, 1) 1;
+  }
+  @keyframes ba-hint {
+    0% {
+      --pos: 50%;
+    }
+    45% {
+      --pos: 66%;
+    }
+    100% {
+      --pos: 50%;
+    }
+  }
+
+  /* state change: the quote form's progress bar fills */
+  .progress-fill {
+    transition: transform 280ms var(--ease-out);
+  }
+  /* entrance: the next step slides in from the direction of travel */
+  .step-panel:not([hidden]) {
+    transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out);
+  }
+  @starting-style {
+    .step-panel:not([hidden]) {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    [data-dir='back'] .step-panel:not([hidden]) {
+      opacity: 0;
+      transform: translateX(-16px);
+    }
+  }
+  /* entrance: success panel, then its tick draws left to right (clip-path) */
+  .ok-panel.is-new {
+    animation: rise-in 350ms var(--ease-out);
+  }
+  .ok-panel.is-new .tick {
+    animation: tick-draw 420ms var(--ease-out) 200ms both;
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes tick-draw {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  .err-summary {
+    animation: rise-in 250ms var(--ease-out);
+  }
+
+  /* gallery: cards shown by a filter fade in (only after a filter is used) */
+  .job-grid[data-filtered] .job {
+    transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+  }
+  @starting-style {
+    .job-grid[data-filtered] .job {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* lightbox fallback when View Transitions aren't supported: a plain fade */
+  .lightbox[open]:not([data-vt]) {
+    animation: lb-in 220ms var(--ease-out);
+  }
+  .lightbox[open]:not([data-vt])::backdrop {
+    animation: fade-in 220ms ease-out;
+  }
+  @keyframes lb-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* lightbox with View Transitions: the photo morphs out of its thumbnail */
+  ::view-transition-group(lb-photo) {
+    animation-duration: 340ms;
+    animation-timing-function: var(--ease-out);
+    overflow: hidden;
+    border-radius: 4px;
+  }
+  ::view-transition-old(lb-photo),
+  ::view-transition-new(lb-photo) {
+    height: 100%;
+    object-fit: cover;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 220ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

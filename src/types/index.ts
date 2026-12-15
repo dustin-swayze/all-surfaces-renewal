@@ -1,19 +1,18 @@
 /**
  * Shared type definitions for the All Surfaces Renewal and Repair site.
- * These mirror the data models in the project brief (section 10).
  */
 
 export interface Service {
+  /** Stable id: used for in-page anchors (/services#id) and ?service= on the quote form. */
   id: string;
   title: string;
-  /** Short lead-in description used in cards and previews. */
-  description: string;
-  /** Longer description for the Services page. */
-  longDescription?: string;
-  /** Plain-text benefits list used on detail sections. */
-  benefits?: string[];
-  /** Optional image path (relative to /public or an imported asset). */
-  image?: string;
+  /** One-line summary for lists and cards. */
+  short: string;
+  /** Two-sentence description for the Services page. */
+  long: string;
+  points: string[];
+  /** A real after-photo of this kind of job, if there is one (a file in /images/gallery). */
+  photo?: { file: string; alt: string };
 }
 
 export type GalleryCategory =
@@ -29,13 +28,15 @@ export interface GalleryItem {
   title: string;
   category: GalleryCategory;
   /**
-   * The "before" image path. Optional: omit for solo showcase photos
-   * (finished projects with no paired before shot). When omitted, the card
-   * renders a single full-width image with a "Finished" label.
+   * The "before" image URL. Optional: finished-only showcase photos have none,
+   * and render as a single photo labeled "Finished".
    */
   beforeImage?: string;
   afterImage: string;
   description?: string;
+  /** Alt text for the photos. Rows from the dashboard have none, so they fall back to the title. */
+  beforeAlt?: string;
+  afterAlt?: string;
 }
 
 export interface Review {
@@ -43,17 +44,9 @@ export interface Review {
   customerName: string;
   rating: number;
   text: string;
-  source?: 'Facebook' | 'Google' | 'Website' | 'Other';
+  source?: string;
+  /** ISO timestamp from the reviews table, when known. */
+  createdAt?: string;
 }
 
 export type PreferredContactMethod = 'phone' | 'email' | 'text';
-
-export interface QuoteRequest {
-  name: string;
-  phone: string;
-  email?: string;
-  serviceType: string;
-  location?: string;
-  description: string;
-  preferredContactMethod: PreferredContactMethod;
-}

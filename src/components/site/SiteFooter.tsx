@@ -1,0 +1,73 @@
+import { Link } from 'react-router-dom';
+import { NAV, siteConfig } from '../../data/site';
+
+/** Footer with the full NAP, identical on every page and in the JSON-LD (local SEO). */
+export function SiteFooter() {
+  return (
+    <footer className="on-dark bg-[var(--brand-dark)] text-[#dfe6ef]">
+      <div className="mx-auto grid max-w-6xl gap-8 px-5 py-12 text-[0.95rem] sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <p className="font-serif text-xl text-white">{siteConfig.name}</p>
+          <p className="mt-2">{siteConfig.serviceArea}.</p>
+          <p className="mt-1">Johnson City, TN</p>
+        </div>
+        <div>
+          <h2 className="tag">Contact</h2>
+          <ul className="mt-2">
+            <li>
+              <a href={siteConfig.tel} className="tap font-semibold text-white">
+                {siteConfig.phone}
+              </a>
+            </li>
+            <li>
+              <a href={`mailto:${siteConfig.email}`} className="tap break-all underline">
+                {siteConfig.email}
+              </a>
+            </li>
+            <li className="mt-1">{siteConfig.hours}</li>
+          </ul>
+        </div>
+        <nav aria-label="Footer">
+          <h2 className="tag">Pages</h2>
+          <ul className="mt-2">
+            <li>
+              <Link to="/" className="tap">
+                Home
+              </Link>
+            </li>
+            {NAV.map((n) => (
+              <li key={n.to}>
+                <Link to={n.to} className="tap">
+                  {n.label}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link to="/quote" className="tap">
+                Request a quote
+              </Link>
+            </li>
+          </ul>
+        </nav>
+        <div>
+          <h2 className="tag">More</h2>
+          <ul className="mt-2">
+            <li>
+              <Link to="/leave-review" className="tap">
+                Leave a review
+              </Link>
+            </li>
+            <li>
+              <a href={siteConfig.facebookUrl} className="tap underline" rel="noreferrer">
+                Facebook
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <p className="border-t border-white/15 px-5 py-4 text-center text-sm text-[#c9d4e3]">
+        © {__BUILD_YEAR__} {siteConfig.name}
+      </p>
+    </footer>
+  );
+}

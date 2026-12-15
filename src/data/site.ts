@@ -1,25 +1,39 @@
 /**
- * Central site configuration. Values here are the defaults for local dev —
- * real values should come from .env (see .env.example) so they can differ
- * between environments without code changes.
+ * Business facts, read from the build environment (Vercel env vars / .env) with
+ * the live site's current values as fallbacks, so the prerendered HTML, the
+ * footer and the JSON-LD always carry the same NAP.
+ *
+ * Nothing here is invented. Facts still to confirm with the owner (wider town
+ * list, warranty, turnaround, owner name and portrait, Google review link) are
+ * NOT in this file; pages mark them as placeholders where they would go.
  */
+const env = import.meta.env;
+
+const phone = env.VITE_CONTACT_PHONE || '(423) 863-7041';
+
 export const siteConfig = {
-  name: import.meta.env.VITE_SITE_NAME ?? 'All Surfaces Renewal and Repair',
+  name: env.VITE_SITE_NAME || 'All Surfaces Renewal and Repair',
+  url: 'https://allsurfacefix.com',
   tagline:
-    'An affordable alternative to replacing your bathtub, tiles, or countertops — backed by 11 years of experience.',
-  phone: import.meta.env.VITE_CONTACT_PHONE ?? '',
-  email: import.meta.env.VITE_CONTACT_EMAIL ?? '',
-  facebookUrl: import.meta.env.VITE_FACEBOOK_URL ?? '',
-  serviceArea: import.meta.env.VITE_SERVICE_AREA ?? '',
-  /**
-   * Business hours as a single display string, e.g. "Mon–Fri, 8 AM – 5 PM".
-   * Kept as free text so it can format naturally without a complex schema.
-   */
-  hours: import.meta.env.VITE_BUSINESS_HOURS ?? '',
-  /**
-   * Path to the logo file under /public. Leave blank to use the text-only
-   * brand mark (blue square + business name) in the navbar and footer.
-   * Example: '/images/logo.svg'
-   */
-  logoUrl: import.meta.env.VITE_LOGO_URL ?? '',
+    'An affordable alternative to replacing your bathtub, tiles, or countertops, backed by 11 years of experience.',
+  phone,
+  /** tel: link with the country code, e.g. tel:+14238637041 */
+  tel: `tel:+1${phone.replace(/\D/g, '').slice(-10)}`,
+  email: env.VITE_CONTACT_EMAIL || 'allsurfacesrenewal@gmail.com',
+  facebookUrl: env.VITE_FACEBOOK_URL || 'https://www.facebook.com/allsurfacefix',
+  serviceArea: env.VITE_SERVICE_AREA || 'Serving the Tri-Cities and the surrounding areas',
+  hours: env.VITE_BUSINESS_HOURS || 'Mon–Fri, 8 AM – 5 PM (or by appointment)',
+  logoUrl: env.VITE_LOGO_URL || '/images/logo.png',
+  years: 11,
 } as const;
+
+/** The Tri-Cities themselves. The wider town list is still to confirm with the owner. */
+export const TOWNS = ['Johnson City', 'Kingsport', 'Bristol'] as const;
+
+export const NAV = [
+  { to: '/gallery', label: 'Our work' },
+  { to: '/services', label: 'Services' },
+  { to: '/service-area', label: 'Service area' },
+  { to: '/reviews', label: 'Reviews' },
+  { to: '/about', label: 'About' },
+] as const;

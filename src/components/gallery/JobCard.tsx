@@ -1,0 +1,86 @@
+import type { ReactNode, Ref } from 'react';
+import { altFor } from '../../data/galleryItems';
+import { imgAttrs } from '../../lib/images';
+import type { GalleryItem } from '../../types';
+
+function Photo({
+  src,
+  alt,
+  label,
+  sizes,
+  wide = false,
+  imgRef,
+}: {
+  src: string;
+  alt: string;
+  label: string;
+  sizes: string;
+  wide?: boolean;
+  imgRef?: Ref<HTMLImageElement>;
+}) {
+  return (
+    <div className={`photo ${wide ? 'aspect-[8/5]' : 'aspect-[4/5]'}`}>
+      <img ref={imgRef} {...imgAttrs(src, sizes)} alt={alt} loading="lazy" decoding="async" />
+      <span className="photo-label" aria-hidden="true">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * One job: before and after side by side, each labeled (works without
+ * JavaScript and at 200% zoom), or one wide photo for a finished-only job.
+ * `action` is laid over the photos (the gallery's "compare" button).
+ */
+export function JobCard({
+  job,
+  stack = false,
+  action,
+  afterRef,
+  className = '',
+}: {
+  job: GalleryItem;
+  stack?: boolean;
+  action?: ReactNode;
+  afterRef?: Ref<HTMLImageElement>;
+  className?: string;
+}) {
+  return (
+    <figure className={className}>
+      <div className={`job-media ${stack ? 'photo-stack' : ''}`}>
+        {job.beforeImage ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Photo
+              src={job.beforeImage}
+              alt={altFor(job.beforeImage, 'before', job.title)}
+              label="Before"
+              sizes="(min-width: 1024px) 280px, (min-width: 640px) 25vw, 50vw"
+            />
+            <Photo
+              src={job.afterImage}
+              alt={altFor(job.afterImage, 'after', job.title)}
+              label="After"
+              sizes="(min-width: 1024px) 280px, (min-width: 640px) 25vw, 50vw"
+              imgRef={afterRef}
+            />
+          </div>
+        ) : (
+          <Photo
+            src={job.afterImage}
+            alt={altFor(job.afterImage, 'finished', job.title)}
+            label="Finished"
+            sizes="(min-width: 1024px) 560px, (min-width: 640px) 50vw, 100vw"
+            wide
+            imgRef={afterRef}
+          />
+        )}
+        {action}
+      </div>
+      <figcaption className={stack ? 'mt-9' : 'mt-3'}>
+        <span className="block font-semibold">{job.title}</span>
+        {job.description ? <span className="block text-[0.95rem] text-[var(--muted)]">{job.description}</span> : null}
+      </figcaption>
+    </figure>
+  );
+}

@@ -1,6 +1,8 @@
 {
-  "rewrites": [
-    { "source": "/((?!api(?:/|$)).*)", "destination": "/index.html" }
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/contact", "destination": "/about#contact", "permanent": true }
   ],
   "headers": [
     {

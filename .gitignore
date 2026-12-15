@@ -33,3 +33,6 @@ dist-ssr/
 
 # Vite cache
 .vite/
+
+# Build-time data snapshot (scripts/snapshot-data.mjs)
+src/data/generated/

@@ -4,44 +4,32 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Brand palette — deep blue primary with a warm amber accent.
-        // Adjust freely once the business owner shares final brand preferences.
+        // Brand palette: deep blue primary with a warm amber accent. The logo is
+        // lime green and black; which way the brand goes is the owner's call
+        // (see docs/redesign-build-2026-12.md).
         brand: {
-          DEFAULT: '#1e3a5f', // deep blue
+          DEFAULT: '#1e3a5f',
           dark: '#152a47',
           light: '#2f5785',
         },
         accent: {
-          DEFAULT: '#d97706', // amber-600 — warm, trustworthy
+          DEFAULT: '#d97706',
           dark: '#b45309',
           light: '#f59e0b',
         },
-        surface: {
-          DEFAULT: '#ffffff',
-          muted: '#f7f8fa',
-          border: '#e5e7eb',
-        },
       },
       fontFamily: {
+        // System stacks only: no font host to add to the CSP, nothing to download.
         sans: [
-          'Inter',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',
-          'Segoe UI',
+          '"Segoe UI"',
           'Roboto',
-          'Helvetica Neue',
           'Arial',
           'sans-serif',
         ],
-      },
-      boxShadow: {
-        card: '0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04)',
-        hover: '0 10px 30px rgba(15, 23, 42, 0.12)',
-      },
-      borderRadius: {
-        xl: '0.875rem',
-        '2xl': '1.125rem',
+        serif: ['"Iowan Old Style"', '"Palatino Linotype"', 'Palatino', '"Book Antiqua"', 'Georgia', 'serif'],
       },
     },
   },
