@@ -21,6 +21,13 @@ Branch: `redesign/2026-12-build`, cut from `main` at c7ebd24 (the security pass)
   - Bug fixed: a real click on Continue at step 2 used to submit the request straight away (React reused the button as `type=submit`).
 - **Structured data:** LocalBusiness JSON-LD (HomeAndConstructionBusiness) uses only facts from the live site and has no ratings markup.
 - **Images:** WebP srcsets (480/800/1200) for the gallery photos, plus an Open Graph image and a WebP logo.
+- **Page weight (round 2):**
+  - **No supabase-js in the browser.** The site only reads two public tables, so it now makes two plain REST reads (the same queries as the build snapshot). That cut about 200 KB of auth, realtime and storage code.
+  - **One code chunk per page.** Each page's code loads only on that page: the gallery and its lightbox on `/gallery`, the slider on the pages that show it. Prerendering still uses every page in full. The current page's chunk is preloaded, and later navigations keep the old page on screen until the next one is ready.
+  - **Result:** the main bundle went from 457 KB to 179 KB (132 → 59 KB gzipped), and a page now loads 51–63 KB of compressed JS in total.
+  - **One image preload:** only the home hero photo is preloaded and fetched at high priority.
+  - **Still loaded in full:** dashboard-uploaded gallery photos come straight from Supabase Storage as full-size JPEGs (115–434 KB). They load lazily, but resizing them would need Supabase's paid image transforms or an image step in the build.
+  - `@supabase/supabase-js` is still listed in package.json but no longer imported. It can be removed in a cleanup.
 - **Sitemap:** updated (adds about and service-area, drops contact).
 - **CSP:** no inline scripts or styles. Dynamic values (slider position, view-transition names) go through CSSOM, which the CSP allows.
 - **Local preview:** `npm run preview` runs `scripts/serve-dist.mjs`. It serves `dist` with the vercel.json headers, redirects and 404.
@@ -71,6 +78,9 @@ Nothing loops, and nothing auto-advances. Only transform, opacity and clip-path 
   - the skip link focuses main;
   - the lightbox opens with focus on Close, arrow keys move the slider 5% a step, and Esc closes and returns focus to the thumbnail;
   - Enter continues on the quote steps.
+- **After the round 2 weight cuts:** every route re-checked in headless Chrome at 390 and 1280 with the real CSP: hydrated, console clean, no overflow. axe still reports 0 violations.
+  - Header-link navigation loads the next page's chunk on demand, and updates the title and canonical. Focus moves to main.
+  - The two Supabase REST reads return 200 under the CSP.
 - **Quote form:** run end to end against the local stubbed handler only. The success state shows, and the handler's outbound calls were logged, not sent.
 - **No form was submitted on a preview or on the live site.**
 
@@ -103,6 +113,24 @@ Nothing loops, and nothing auto-advances. Only transform, opacity and clip-path 
 **Caveat: this round is not like for like.** Vercel compresses every response, but the local server sent everything uncompressed. That inflates the redesign's transfer sizes and load times, and the JavaScript alone was 456 KB uncompressed (131 KB gzipped).
 
 Even so, the redesign paints its first and largest content sooner on all three pages, because the HTML is prerendered. Layout shift stays at zero on both sites. The home page showed a small blocking-time cost from hydration on a slow CPU.
+
+### Round 2 (2026-12-15, after the weight cuts, like for like)
+
+This round uses the same method, pages and throttling. The local server now compresses responses the way Vercel does: brotli where the browser accepts it, otherwise gzip.
+
+| Page | FCP live → new | LCP live → new | CLS | TBT live → new | Load event | Transfer | Requests |
+|---|---|---|---|---|---|---|---|
+| Home | 1428 → 956 ms | 1428 → 956 ms | 0 → 0 | 0 → 0 ms | 1.21 → 1.04 s | **246 → 165 KB** | 9 → 23 |
+| Gallery | 1428 → 920 ms | 1428 → 1224 ms | 0 → 0 | 0 → 0 ms | 1.23 → 0.94 s | 244 → 203 KB | 7 → 23 |
+| Quote | 1528 → 716 ms | 1528 → 716 ms | 0 → 0 | 3 → 0 ms | 1.25 → 0.77 s | 242 → 77 KB | 5 → 8 |
+
+The redesign is now ahead or level on every timing and weight measure. The home page's compressed transfer is about a third lighter than the live site's.
+
+It makes more requests because the JavaScript is split into small per-page chunks, and it shows more photos. Vercel serves over HTTP/2, which runs many requests over one connection, while this local server uses HTTP/1.1. So the extra requests should cost less in production than they did here.
+
+Two caveats:
+- Each figure is the median of two cold loads on one machine. Expect ±100 ms of noise.
+- The local server applies brotli at maximum quality; Vercel's exact level may differ slightly.
 
 ## Not verified
 
