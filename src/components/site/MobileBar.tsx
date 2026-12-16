@@ -7,13 +7,13 @@ import { siteConfig } from '../../data/site';
  */
 export function MobileBar() {
   return (
-    <div className="mobile-bar">
+    <nav aria-label="Call or get a quote" className="mobile-bar">
       <a href={siteConfig.tel} className="btn btn-main">
         Call now
       </a>
       <Link to="/quote" className="btn btn-ghost bg-white text-[var(--brand)]">
         Get a quote
       </Link>
-    </div>
+    </nav>
   );
 }

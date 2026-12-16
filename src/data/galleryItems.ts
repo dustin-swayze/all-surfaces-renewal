@@ -148,7 +148,8 @@ export function altFor(url: string, kind: 'before' | 'after' | 'finished', title
   if (known) return known;
   if (kind === 'before') return `Before: ${title}`;
   if (kind === 'after') return `After: ${title}`;
-  return title;
+  // Not the bare title: the caption right below already says it.
+  return `Finished result: ${title}`;
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {
