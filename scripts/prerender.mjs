@@ -35,6 +35,7 @@ const esc = (s) =>
 // never close the element.
 const jsonLd = JSON.stringify(structuredData()).replace(/</g, '\\u003c');
 const OG_IMAGE = 'https://allsurfacefix.com/images/og/og-before-after.jpg';
+const OG_ALT = 'A green bathtub before refinishing, and the same tub refinished white';
 
 // Each page's code is its own chunk (main.tsx). Preload the chunk this route
 // needs, plus the shared chunks it imports, so they download alongside the
@@ -69,6 +70,9 @@ function preloads(path, html) {
 function head(meta, extra = []) {
   const indexable = meta.index !== false;
   const canonical = indexable ? canonicalFor(meta) : null;
+  // Each page's own share card (scripts/og-images.mjs); the 404 keeps the general photo.
+  const image = meta.image ? `https://allsurfacefix.com/images/og/${meta.image}` : OG_IMAGE;
+  const imageAlt = esc(meta.imageAlt ?? OG_ALT);
   return [
     `<title>${esc(meta.title)}</title>`,
     `<meta name="description" content="${esc(meta.description)}" />`,
@@ -80,15 +84,15 @@ function head(meta, extra = []) {
     `<meta property="og:title" content="${esc(meta.title)}" />`,
     `<meta property="og:description" content="${esc(meta.description)}" />`,
     canonical ? `<meta property="og:url" content="${canonical}" />` : '',
-    `<meta property="og:image" content="${OG_IMAGE}" />`,
+    `<meta property="og:image" content="${image}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="A green bathtub before refinishing, and the same tub refinished white" />`,
+    `<meta property="og:image:alt" content="${imageAlt}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(meta.title)}" />`,
     `<meta name="twitter:description" content="${esc(meta.description)}" />`,
-    `<meta name="twitter:image" content="${OG_IMAGE}" />`,
-    `<meta name="twitter:image:alt" content="A green bathtub before refinishing, and the same tub refinished white" />`,
+    `<meta name="twitter:image" content="${image}" />`,
+    `<meta name="twitter:image:alt" content="${imageAlt}" />`,
     `<script type="application/ld+json">${jsonLd}</script>`,
     ...extra,
   ]

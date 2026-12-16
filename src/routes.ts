@@ -14,6 +14,9 @@ export interface RouteMeta {
   file: string;
   title: string;
   description: string;
+  /** Share image in /images/og/ (1200×630, made by scripts/og-images.mjs), and its alt text. */
+  image?: string;
+  imageAlt?: string;
   /** false: noindex, and no canonical (the 404 page). */
   index?: boolean;
 }
@@ -24,12 +27,16 @@ export const ROUTES: RouteMeta[] = [
   {
     path: '/',
     file: 'index.html',
+    image: 'home.jpg',
+    imageAlt: 'Your tub, tile and counters, refinished in place. Not torn out. Beside it, a green tub and surround before and after refinishing white.',
     title: `Bathtub, Countertop & Sink Refinishing in the Tri-Cities | ${brand}`,
     description: `Bathtub, tile, sink and countertop refinishing in Johnson City, Kingsport and Bristol. Refinished in your home, not torn out. ${siteConfig.years} years of experience.`,
   },
   {
     path: '/services',
     file: 'services.html',
+    image: 'services.jpg',
+    imageAlt: 'Repair and refinishing, in your home. Beside it, worn laminate kitchen counters before and after resurfacing.',
     title: `Services: Tub, Tile, Sink & Countertop Refinishing | ${brand}`,
     description:
       'Six kinds of refinishing and repair: bathtubs, countertops, sinks, tile surrounds, chip and crack repair, fiberglass and porcelain. No demolition.',
@@ -37,6 +44,8 @@ export const ROUTES: RouteMeta[] = [
   {
     path: '/gallery',
     file: 'gallery.html',
+    image: 'gallery.jpg',
+    imageAlt: 'Before and after, our own jobs. Beside it, a worn tub and tile surround before and after refinishing in one color.',
     title: `Before & After Gallery: Our Own Jobs | ${brand}`,
     description:
       'Real before-and-after photos of our own jobs: bathtubs, tile surrounds, countertops and sinks across the Tri-Cities. No stock images.',
@@ -44,24 +53,32 @@ export const ROUTES: RouteMeta[] = [
   {
     path: '/about',
     file: 'about.html',
+    image: 'about.jpg',
+    imageAlt: 'A local refinishing trade, 11 years in. Beside it, a clawfoot tub refinished red outside, with custom feet.',
     title: `About Us: ${siteConfig.years} Years Refinishing in the Tri-Cities | ${brand}`,
     description: `${brand}: ${siteConfig.years} years repairing and refinishing tubs, tile, sinks and counters in Tri-Cities homes. How we work, and how to reach us.`,
   },
   {
     path: '/service-area',
     file: 'service-area.html',
+    image: 'service-area.jpg',
+    imageAlt: 'Serving the Tri-Cities and the surrounding areas. Beside it, a ceramic tile tub surround before and after refinishing.',
     title: `Service Area: Johnson City, Kingsport & Bristol | ${brand}`,
     description: `We come to your home in Johnson City, Kingsport, Bristol and the surrounding areas. ${siteConfig.hours}.`,
   },
   {
     path: '/reviews',
     file: 'reviews.html',
+    image: 'reviews.jpg',
+    imageAlt: 'What customers say. Beside it, a worn shower surround before and after restoring.',
     title: `Customer Reviews | ${brand}`,
     description: `Approved reviews from ${brand} customers in the Tri-Cities, and a link to leave your own.`,
   },
   {
     path: '/quote',
     file: 'quote.html',
+    image: 'quote.jpg',
+    imageAlt: 'Request a quote. Beside it, a stained porcelain sink before and after refinishing white.',
     title: `Request a Free Quote | ${brand}`,
     description:
       'Request a free quote for bathtub, tile, sink or countertop refinishing. Tell us about the surface; we reply by phone, text or email.',
@@ -69,6 +86,8 @@ export const ROUTES: RouteMeta[] = [
   {
     path: '/leave-review',
     file: 'leave-review.html',
+    image: 'leave-review.jpg',
+    imageAlt: 'Tell us how we did. Beside it, a dated kitchen countertop before and after resurfacing.',
     title: `Leave a Review | ${brand}`,
     description: `Had work done by ${brand}? Tell us how we did. Reviews are read before they appear on the site.`,
   },
