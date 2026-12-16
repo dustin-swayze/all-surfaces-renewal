@@ -38,6 +38,35 @@ Branch: `redesign/2026-12-build`, cut from `main` at c7ebd24 (the security pass)
   - `--api=stub` runs the real handlers with fake env values and a fetch stub that never leaves the machine.
   - `.env` is never read.
 
+## Supabase reads without supabase-js: the choice and why
+
+**Chosen: plain `fetch` to the same Supabase REST endpoints the library called.** This is `src/lib/supabase.ts`, used by `useReviews` and `useGalleryItems`.
+
+**What stays the same:**
+- **Endpoints and queries.** The browser still sends `GET /rest/v1/reviews` and `GET /rest/v1/gallery_items` with the same filters and order as before:
+  - `site=eq.allsurfacefix.com`;
+  - `approved=eq.true` for reviews;
+  - `display_order` ascending, then newest first.
+- **Key and RLS.** The same public anon key (`VITE_SUPABASE_ANON_KEY`) goes in the `apikey` and `Authorization: Bearer` headers, exactly as supabase-js sent it. So the same row-level-security policies decide what can be read.
+- **CSP.** The Supabase origin was already in `connect-src`, so the policy needs no change.
+- **Writes.** The browser still never writes to Supabase. Quotes and reviews go through the existing `/api/submit-quote` and `/api/submit-review`, which forward them server-side as before.
+- **Environment variables.** There are no new ones, on the server or in the browser. A preview needs exactly the `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` it needed before.
+
+**Why not route reads through `/api`:** the two existing functions only accept form submissions; there's no read function to reuse. Reads through the server would need:
+- a new function;
+- server-side Supabase credentials, which means a new Vercel environment variable. A preview without it would silently lose reviews and gallery data;
+- an extra serverless hop on every page view.
+
+The `fetch` route keeps the security model identical and drops about 200 KB of JavaScript.
+
+**The dependency:** before uninstalling `@supabase/supabase-js`, I grepped `api/`, `scripts/`, the configs and `src/`. Nothing imports it. The build-time snapshot (`scripts/snapshot-data.mjs`) already used plain REST, and the review ingest goes through `/api/submit-review` with `fetch`. After removal: the build passes, `tsc` on `api/*.ts` passes, and the review form passes against the local stub.
+
+**Verified (headless Chrome against the local build):**
+- The live read drives the UI, not just the snapshot, which holds the same rows. I altered the live response in flight, and the altered text appeared on `/reviews`, in the home reviews rail and on `/gallery`.
+- The requests were GETs with the filters above and both headers present (values not printed). Upstream returned 200: 6 reviews and 17 gallery items.
+- When the live read fails (a forced 500), the page keeps the 6 snapshot reviews, with no script errors.
+- Submitting a review against the local stub returns 200, and the success message takes focus. The handler logged the ingest call it would have made; nothing left the machine.
+
 ## Placeholders (visible on the pages in [brackets])
 
 - Owner's name, portrait and a few words, on About.
