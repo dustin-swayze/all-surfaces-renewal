@@ -74,12 +74,42 @@ Nothing loops, and nothing auto-advances. Only transform, opacity and clip-path 
 - **Quote form:** run end to end against the local stubbed handler only. The success state shows, and the handler's outbound calls were logged, not sent.
 - **No form was submitted on a preview or on the live site.**
 
+## Speed comparison with the live site
+
+**Method:**
+- Lighthouse isn't installed on this machine, so this is a stand-in that mirrors Lighthouse's mobile throttling.
+- Tool: Playwright driving installed Chrome, headless.
+- Device: 390×844 at 2× pixel density, mobile with touch.
+- Network: 150 ms round trip, 1.6 Mbps down, 750 kbps up. CPU slowed 4×.
+- Cache: cold, with a new browser context for every load. Two loads per page; the table shows the median.
+- Metrics come from the browser's own performance entries:
+  - first contentful paint (FCP) and largest contentful paint (LCP);
+  - layout shift (CLS);
+  - blocking time (TBT), summed from long tasks over 50 ms;
+  - the load event;
+  - bytes on the wire, read from the network layer.
+- Pages compared: home, gallery and quote.
+  - Live: https://allsurfacefix.com, served by Vercel.
+  - Redesign: the local `dist` build, served by `scripts/serve-dist.mjs`.
+
+### Round 1 (2026-12-15, before the weight cuts)
+
+| Page | FCP live → new | LCP live → new | CLS | TBT live → new | Load event | Transfer |
+|---|---|---|---|---|---|---|
+| Home | 1476 → 1176 ms | 1476 → 1176 ms | 0 → 0 | 0 → 61 ms | 1.2 → 3.1 s | 245 → 583 KB |
+| Gallery | 1400 → 944 ms | 1400 → 1244 ms | 0 → 0 | 0 → 1 ms | 1.2 → 3.4 s | 244 → 635 KB |
+| Quote | 1428 → 924 ms | 1428 → 924 ms | 0 → 0 | 3 → 0 ms | 1.2 → 2.8 s | 242 → 498 KB |
+
+**Caveat: this round is not like for like.** Vercel compresses every response, but the local server sent everything uncompressed. That inflates the redesign's transfer sizes and load times, and the JavaScript alone was 456 KB uncompressed (131 KB gzipped).
+
+Even so, the redesign paints its first and largest content sooner on all three pages, because the HTML is prerendered. Layout shift stays at zero on both sites. The home page showed a small blocking-time cost from hydration on a slow CPU.
+
 ## Not verified
 
 - The review form against the stub. It was reviewed against the handler contract but not submitted locally.
 - The rail Prev/Next buttons, and View Transition visuals in Safari and Firefox (where the fallbacks apply).
 - The preview deployment itself, which sits behind the Vercel login: real 404 status, redirect, headers, and whether the Preview env has the `VITE_SUPABASE_*` vars (without them the gallery shows the 12 built-in jobs and reviews show the placeholder).
-- Lighthouse is not installed here. A throttled Playwright comparison with the live site was started, and its results are not in this doc.
+- Lighthouse itself was not run (it isn't installed here). The section above is a throttled stand-in.
 - Chrome logs a warning for `browsing-topics` in the existing Permissions-Policy header. That header came from the security pass and was left as is.
 
 ## Owner approval checklist
