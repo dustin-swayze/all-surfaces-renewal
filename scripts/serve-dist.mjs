@@ -17,9 +17,10 @@
 // but no request ever leaves this machine. The would-be outbound calls are
 // printed (without the key). Never point a browser at the live forms to test.
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve, dirname } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize, relative, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { brotliCompressSync, gzipSync, constants as zlibConstants } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -60,11 +61,49 @@ function applyHeaders(res, path) {
   }
 }
 
-function sendFile(res, file, status = 200) {
+// Text responses are compressed like Vercel's CDN does (brotli, else gzip), so
+// transfer sizes measured locally compare like for like with production.
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '.xml']);
+const packed = new Map();
+
+function sendFile(req, res, file, status = 200) {
+  const ext = extname(file).toLowerCase();
   res.statusCode = status;
-  res.setHeader('Content-Type', TYPES[extname(file).toLowerCase()] || 'application/octet-stream');
+  res.setHeader('Content-Type', TYPES[ext] || 'application/octet-stream');
   res.setHeader('Cache-Control', file.includes(`${join('dist', 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache');
-  res.end(readFileSync(file));
+  let body = readFileSync(file);
+  if (COMPRESSIBLE.has(ext) && body.length > 1024) {
+    res.setHeader('Vary', 'Accept-Encoding');
+    const accept = String(req.headers['accept-encoding'] || '');
+    const enc = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : null;
+    if (enc) {
+      const key = `${enc}:${file}:${statSync(file).mtimeMs}`;
+      let out = packed.get(key);
+      if (!out) {
+        out =
+          enc === 'br'
+            ? brotliCompressSync(body, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: body.length } })
+            : gzipSync(body, { level: 9 });
+        packed.set(key, out);
+      }
+      res.setHeader('Content-Encoding', enc);
+      body = out;
+    }
+  }
+  res.setHeader('Content-Length', body.length);
+  res.end(body);
+}
+
+// Vercel serves files case-sensitively (/Services is a 404), but Windows and
+// macOS disks are not, so check every path segment's exact spelling.
+function existsExact(file) {
+  if (!existsSync(file)) return false;
+  let dir = dist;
+  for (const part of relative(dist, file).split(sep)) {
+    if (!readdirSync(dir).includes(part)) return false;
+    dir = join(dir, part);
+  }
+  return true;
 }
 
 function fileFor(path) {
@@ -72,8 +111,8 @@ function fileFor(path) {
   const candidate = join(dist, safe);
   if (!candidate.startsWith(dist)) return null;
   if (path === '/') return join(dist, 'index.html');
-  if (existsSync(candidate) && statSync(candidate).isFile() && !candidate.endsWith('.html')) return candidate;
-  if (vercel.cleanUrls && existsSync(`${candidate}.html`)) return `${candidate}.html`;
+  if (existsExact(candidate) && statSync(candidate).isFile() && !candidate.endsWith('.html')) return candidate;
+  if (vercel.cleanUrls && existsExact(`${candidate}.html`)) return `${candidate}.html`;
   return null;
 }
 
@@ -171,8 +210,8 @@ const server = createServer(async (req, res) => {
     }
 
     const file = fileFor(path);
-    if (file) return sendFile(res, file);
-    return sendFile(res, join(dist, '404.html'), 404);
+    if (file) return sendFile(req, res, file);
+    return sendFile(req, res, join(dist, '404.html'), 404);
   } catch (err) {
     console.error(err);
     res.statusCode = 500;
