@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { selectRows, supabaseEnabled } from '../lib/supabase';
 import { snapshotReviews, type DbReview } from '../data/snapshot';
 import type { Review } from '../types';
 
@@ -46,36 +46,30 @@ export function useReviews(): UseReviewsResult {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!supabase) return;
-    let cancelled = false;
+    if (!supabaseEnabled) return;
+    const ctrl = new AbortController();
     setPending(true);
-
-    supabase
-      .from('reviews')
-      .select('id, customer_name, rating, text, source, featured, display_order, created_at')
-      .eq('site', 'allsurfacefix.com')
-      .eq('approved', true)
-      .order('display_order', { ascending: true })
-      .order('created_at', { ascending: false })
-      .then(({ data, error: fetchError }) => {
-        if (cancelled) return;
+    selectRows<DbReview>(
+      'reviews?select=id,customer_name,rating,text,source,created_at' +
+        '&site=eq.allsurfacefix.com&approved=eq.true&order=display_order.asc,created_at.desc',
+      ctrl.signal,
+    )
+      .then((rows) => {
         setPending(false);
-        if (fetchError) {
-          setError(fetchError.message);
-          return;
-        }
-        const live = mapRows((data ?? []) as DbReview[]);
+        const live = mapRows(rows);
         if (live.length === 0) return;
         setReviews((prev) =>
           prev.length === live.length && prev.every((r, i) => r.id === live[i].id && r.text === live[i].text)
             ? prev
             : live,
         );
+      })
+      .catch((err: unknown) => {
+        if (ctrl.signal.aborted) return;
+        setPending(false);
+        setError(err instanceof Error ? err.message : String(err));
       });
-
-    return () => {
-      cancelled = true;
-    };
+    return () => ctrl.abort();
   }, []);
 
   return { reviews, pending, error };

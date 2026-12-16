@@ -152,9 +152,12 @@ export function BeforeAfter({
 
   const b = imgAttrs(before.src, sizes);
   const a = imgAttrs(after.src, sizes);
-  const load = priority
+  // Only the base (after) photo is the page's largest image; it alone gets high
+  // fetch priority and the <link rel=preload> prerender.mjs adds.
+  const loadAfter = priority
     ? ({ loading: 'eager', fetchpriority: 'high' } as Record<string, string>)
     : ({ loading: 'lazy' } as Record<string, string>);
+  const loadBefore = { loading: priority ? 'eager' : 'lazy' } as Record<string, string>;
 
   return (
     <div ref={rootRef} className={`ba ${className}`}>
@@ -169,7 +172,7 @@ export function BeforeAfter({
         <div className="ba-layer ba-after">
           <img
             {...a}
-            {...load}
+            {...loadAfter}
             alt={after.alt}
             decoding="async"
             draggable={false}
@@ -180,7 +183,7 @@ export function BeforeAfter({
           </span>
         </div>
         <div className="ba-layer ba-before">
-          <img {...b} {...load} alt={before.alt} decoding="async" draggable={false} />
+          <img {...b} {...loadBefore} alt={before.alt} decoding="async" draggable={false} />
           <span className="ba-label" aria-hidden="true">
             Before
           </span>

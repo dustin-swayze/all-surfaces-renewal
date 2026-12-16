@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { selectRows, supabaseEnabled } from '../lib/supabase';
 import { galleryItems as staticItems } from '../data/galleryItems';
 import { snapshotGallery, type DbGalleryItem } from '../data/snapshot';
 import type { GalleryCategory, GalleryItem } from '../types';
@@ -49,28 +49,22 @@ export function useGalleryItems(): UseGalleryItemsResult {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!supabase) return;
-    let cancelled = false;
-
-    supabase
-      .from('gallery_items')
-      .select('id, title, category, description, before_image_url, after_image_url, display_order')
-      .eq('site', 'allsurfacefix.com')
-      .order('display_order', { ascending: true })
-      .then(({ data, error: fetchError }) => {
-        if (cancelled) return;
-        if (fetchError) {
-          setError(fetchError.message);
-          return;
-        }
-        const live = mapRows((data ?? []) as DbGalleryItem[]);
+    if (!supabaseEnabled) return;
+    const ctrl = new AbortController();
+    selectRows<DbGalleryItem>(
+      'gallery_items?select=id,title,category,description,before_image_url,after_image_url' +
+        '&site=eq.allsurfacefix.com&order=display_order.asc',
+      ctrl.signal,
+    )
+      .then((rows) => {
+        const live = mapRows(rows);
         if (live.length === 0) return;
         setItems((prev) => (sameIds(prev, live) ? prev : live));
+      })
+      .catch((err: unknown) => {
+        if (!ctrl.signal.aborted) setError(err instanceof Error ? err.message : String(err));
       });
-
-    return () => {
-      cancelled = true;
-    };
+    return () => ctrl.abort();
   }, []);
 
   return { items, error };

@@ -1,9 +1,22 @@
 import { StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
-import { App } from './App';
+import { App, pageFor, type Pages } from './App';
+import { About } from './pages/About';
+import { Gallery } from './pages/Gallery';
+import { Home } from './pages/Home';
+import { LeaveReview } from './pages/LeaveReview';
+import { NotFound } from './pages/NotFound';
+import { Quote } from './pages/Quote';
+import { Reviews } from './pages/Reviews';
+import { ServiceArea } from './pages/ServiceArea';
+import { Services } from './pages/Services';
 import { NOT_FOUND, ROUTES, canonicalFor, type RouteMeta } from './routes';
 import { localBusinessJsonLd } from './seo';
+
+// Eager imports: renderToString can't wait for lazy() chunks, and every route
+// must prerender in full. The browser entry (main.tsx) code-splits instead.
+const pages: Pages = { Home, Services, Gallery, About, ServiceArea, Reviews, Quote, LeaveReview, NotFound };
 
 /**
  * Build-time entry: scripts/prerender.mjs imports this (after `vite build --ssr`)
@@ -13,11 +26,11 @@ export function render(path: string): string {
   return renderToString(
     <StrictMode>
       <StaticRouter location={path}>
-        <App />
+        <App pages={pages} />
       </StaticRouter>
     </StrictMode>,
   );
 }
 
-export { NOT_FOUND, ROUTES, canonicalFor, localBusinessJsonLd };
+export { NOT_FOUND, ROUTES, canonicalFor, localBusinessJsonLd, pageFor };
 export type { RouteMeta };

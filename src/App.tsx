@@ -1,34 +1,57 @@
+import type { ComponentType } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from './layouts/Layout';
-import { Home } from './pages/Home';
-import { Services } from './pages/Services';
-import { Gallery } from './pages/Gallery';
-import { About } from './pages/About';
-import { ServiceArea } from './pages/ServiceArea';
-import { Reviews } from './pages/Reviews';
-import { Quote } from './pages/Quote';
-import { LeaveReview } from './pages/LeaveReview';
-import { NotFound } from './pages/NotFound';
+
+export type PageName =
+  | 'Home'
+  | 'Services'
+  | 'Gallery'
+  | 'About'
+  | 'ServiceArea'
+  | 'Reviews'
+  | 'Quote'
+  | 'LeaveReview'
+  | 'NotFound';
+
+/** The page components, passed in so each entry can load them its own way. */
+export type Pages = Record<PageName, ComponentType>;
+
+/** URL path to page. Matching is exact and case-sensitive, like the static files on Vercel. */
+const PAGE_BY_PATH: Record<string, PageName> = {
+  '/': 'Home',
+  '/services': 'Services',
+  '/gallery': 'Gallery',
+  '/about': 'About',
+  '/service-area': 'ServiceArea',
+  '/reviews': 'Reviews',
+  '/quote': 'Quote',
+  '/leave-review': 'LeaveReview',
+};
+
+/** Which page a URL renders (the same table the routes below are built from). */
+export function pageFor(pathname: string): PageName {
+  return PAGE_BY_PATH[pathname.replace(/\/+$/, '') || '/'] ?? 'NotFound';
+}
 
 /**
- * Routes. The router itself is provided by main.tsx (BrowserRouter) or
- * entry-server.tsx (StaticRouter, at build time), so the same tree renders in
- * both places and hydration matches. /contact is a 308 redirect to
- * /about#contact in vercel.json.
+ * Routes. The router is provided by main.tsx (BrowserRouter) or
+ * entry-server.tsx (StaticRouter, at build time), and so are the pages: eager
+ * imports at build time, so every route prerenders in full; code-split
+ * `lazy()` chunks in the browser, so each page ships only its own code.
+ * /contact is a 308 redirect to /about#contact in vercel.json.
  */
-export function App() {
+export function App({ pages }: { pages: Pages }) {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Home />} />
-        <Route path="services" element={<Services />} />
-        <Route path="gallery" element={<Gallery />} />
-        <Route path="about" element={<About />} />
-        <Route path="service-area" element={<ServiceArea />} />
-        <Route path="reviews" element={<Reviews />} />
-        <Route path="quote" element={<Quote />} />
-        <Route path="leave-review" element={<LeaveReview />} />
-        <Route path="*" element={<NotFound />} />
+        <Route index element={<pages.Home />} />
+        {Object.entries(PAGE_BY_PATH)
+          .filter(([path]) => path !== '/')
+          .map(([path, name]) => {
+            const Page = pages[name];
+            return <Route key={path} path={path.slice(1)} caseSensitive element={<Page />} />;
+          })}
+        <Route path="*" element={<pages.NotFound />} />
       </Route>
     </Routes>
   );

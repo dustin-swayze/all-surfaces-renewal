@@ -18,7 +18,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, 'dist');
 const ssrDir = resolve(root, 'dist-ssr');
 
-const { render, ROUTES, NOT_FOUND, canonicalFor, localBusinessJsonLd } = await import(
+const { render, ROUTES, NOT_FOUND, canonicalFor, localBusinessJsonLd, pageFor } = await import(
   pathToFileURL(resolve(ssrDir, 'entry-server.js')).href
 );
 
@@ -36,7 +36,37 @@ const esc = (s) =>
 const jsonLd = JSON.stringify(localBusinessJsonLd()).replace(/</g, '\\u003c');
 const OG_IMAGE = 'https://allsurfacefix.com/images/og/og-before-after.jpg';
 
-function head(meta) {
+// Each page's code is its own chunk (main.tsx). Preload the chunk this route
+// needs, plus the shared chunks it imports, so they download alongside the
+// main bundle instead of after it. The entry itself is already a <script>.
+const manifestPath = resolve(dist, '.vite', 'manifest.json');
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+function chunksFor(key, seen = new Set()) {
+  const entry = manifest[key];
+  if (!entry || entry.isEntry || seen.has(key)) return [];
+  seen.add(key);
+  return [entry.file, ...(entry.imports || []).flatMap((k) => chunksFor(k, seen))];
+}
+function preloads(path, html) {
+  const page = pageFor(path);
+  const key = `src/pages/${page}.tsx`;
+  if (!manifest[key]) throw new Error(`No chunk in the Vite manifest for ${key}`);
+  const links = [...new Set(chunksFor(key))].map((f) => `<link rel="modulepreload" crossorigin href="/${f}" />`);
+  // The one high-priority image on the page (the home hero), preloaded so it
+  // starts before the stylesheet and scripts are parsed.
+  const hero = html.match(/<img\b[^>]*\bfetchpriority="high"[^>]*>/);
+  if (hero) {
+    const attr = (name) => hero[0].match(new RegExp(`\\s${name}="([^"]*)"`, "i"))?.[1]; // React writes srcSet
+    const srcset = attr('srcset');
+    const sizes = attr('sizes');
+    links.unshift(
+      `<link rel="preload" as="image" href="${attr('src')}"${srcset ? ` imagesrcset="${srcset}"` : ''}${sizes ? ` imagesizes="${sizes}"` : ''} fetchpriority="high" />`,
+    );
+  }
+  return links;
+}
+
+function head(meta, extra = []) {
   const indexable = meta.index !== false;
   const canonical = indexable ? canonicalFor(meta) : null;
   return [
@@ -59,6 +89,7 @@ function head(meta) {
     `<meta name="twitter:description" content="${esc(meta.description)}" />`,
     `<meta name="twitter:image" content="${OG_IMAGE}" />`,
     `<script type="application/ld+json">${jsonLd}</script>`,
+    ...extra,
   ]
     .filter(Boolean)
     .join('\n    ');
@@ -66,11 +97,13 @@ function head(meta) {
 
 const pages = [...ROUTES, NOT_FOUND];
 for (const meta of pages) {
-  const html = render(meta.path === '/404' ? '/__not-found__' : meta.path);
+  const path = meta.path === '/404' ? '/__not-found__' : meta.path;
+  const html = render(path);
   if (!html || html.length < 200) throw new Error(`Empty render for ${meta.path}`);
-  const page = template.replace('<!--app-head-->', head(meta)).replace('<!--app-html-->', html);
+  const page = template.replace('<!--app-head-->', head(meta, preloads(path, html))).replace('<!--app-html-->', html);
   writeFileSync(resolve(dist, meta.file), page);
   console.log(`[prerender] ${meta.path.padEnd(14)} -> dist/${meta.file} (${(page.length / 1024).toFixed(1)} KB)`);
 }
 
 rmSync(ssrDir, { recursive: true, force: true });
+rmSync(resolve(dist, '.vite'), { recursive: true, force: true }); // build metadata, not for the web

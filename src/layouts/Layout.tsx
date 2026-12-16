@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { SiteHeader } from '../components/site/SiteHeader';
 import { SiteFooter } from '../components/site/SiteFooter';
@@ -44,7 +44,11 @@ export function Layout() {
       </a>
       <SiteHeader />
       <main id="main" ref={mainRef} tabIndex={-1}>
-        <Outlet />
+        {/* Pages are code-split. The first page is loaded before hydration and later
+            navigations are transitions, so this fallback only shows in `npm run dev`. */}
+        <Suspense fallback={<div className="min-h-[70vh]" aria-busy="true" />}>
+          <Outlet />
+        </Suspense>
       </main>
       <SiteFooter />
       <MobileBar />
