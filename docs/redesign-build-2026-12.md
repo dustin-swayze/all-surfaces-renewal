@@ -172,6 +172,15 @@ Two caveats:
 - Each figure is the median of two cold loads on one machine. Expect ±100 ms of noise.
 - The local server applies brotli at maximum quality; Vercel's exact level may differ slightly.
 
+## Review page for the owner (round 3)
+
+`docs/review/` holds a review page the owner can open on a phone without a Vercel login. It is published to the owner as a private Claude artifact.
+- **Screenshots:** every route, live against redesign, at 390 and 1440 wide.
+- **Clips:** the four signature motion moments.
+- **Tables:** the speed table, the motion spec and the approval checklist.
+
+Its screenshots and clips are made by the two capture scripts there and are not committed. See `docs/review/README.md`.
+
 ## Not verified
 
 - View Transition visuals in Safari and Firefox, where the fallbacks apply. (The rail's Previous/Next buttons were checked in Chrome: Next moves one card, and Previous turns on.)

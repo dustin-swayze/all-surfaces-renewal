@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>allsurfacefix.com redesign review</title>
+<meta name="claude:search" content="A private review page comparing the live allsurfacefix.com site with its redesign. Every page is shown live against redesigned at phone and desktop width as full-page screenshots, with short clips of the redesign's motion, a speed table, the motion spec and an approval checklist. A black and white Swiss-style layout with a red accent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#000,#f2f2f2);--grey:light-dark(#5e5e5e,#a6a6a6);--line:light-dark(#d6d6d6,#2c2c2c);--card:light-dark(#f3f3f3,#181818);--red:light-dark(#e4002b,#ff5a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{border-top:10px solid var(--ink);padding-bottom:20px}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,6vw,52px);max-width:16ch}
+h2{font-size:clamp(28px,4.2vw,40px);max-width:22ch}
+h3{font-size:19px;font-stretch:106%;font-weight:700;margin:0;line-height:1.25}
+p{margin:0}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--red)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.meta{color:var(--grey);font-size:15px;margin-bottom:14px}
+.meta b{color:var(--red);font-weight:700}
+.lead{font-size:clamp(17px,2vw,20px);max-width:62ch;margin-top:18px}
+.links{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 14px;font-size:15px;color:var(--ink)}
+.links span{color:var(--grey)}
+nav.scroll{display:flex;gap:4px;overflow-x:auto;margin-top:26px;border-top:2px solid var(--ink);padding-top:6px}
+nav.scroll a{flex:none;padding:10px 12px 10px 0;margin-right:10px;font-weight:600;text-decoration:none;min-height:44px;display:flex;align-items:center}
+section{border-top:2px solid var(--ink)}
+.head{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.head p{color:var(--grey);max-width:60ch;margin-top:10px}
+.seg{display:inline-flex;border:2px solid var(--ink)}
+.seg button{font:inherit;font-weight:600;font-size:15px;background:none;color:var(--ink);border:0;padding:0 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.routes{display:grid;gap:34px 40px}
+@media(min-width:900px){.routes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.route{border-top:1px solid var(--line);padding-top:14px}
+.route .t{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.route code{font-size:14px;color:var(--grey)}
+.route .n{font-size:15px;color:var(--grey);margin-top:4px;max-width:60ch}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.shot{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:zoom-in;font:inherit}
+.shot span{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.shot span.new{color:var(--red)}
+.shot img{display:block;width:100%;height:auto;border:1px solid var(--line);background:var(--card)}
+.none{display:grid;place-items:center;text-align:center;border:1px dashed var(--line);color:var(--grey);font-size:14px;padding:16px;aspect-ratio:360/779}
+.d .none{aspect-ratio:640/400}
+.note{font-size:14px;color:var(--grey);margin-top:22px;max-width:70ch}
+.clips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 16px}
+@media(min-width:900px){.clips{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.clips figure{margin:0}
+.clips video{display:block;width:100%;height:auto;aspect-ratio:390/844;background:var(--card);border:1px solid var(--line)}
+.clips h3{margin-top:10px}
+.clips p{font-size:15px;color:var(--grey);margin-top:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{border-bottom:2px solid var(--ink);font-weight:700;font-size:14px}
+td:first-child{font-weight:700}
+td strong{color:var(--red)}
+.cols{display:grid;gap:24px 48px;margin-top:26px}
+@media(min-width:900px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cols h3{margin-bottom:8px}
+ul.plain{margin:0;padding-left:18px;font-size:15px}
+ul.plain li{margin:4px 0}
+.check{list-style:none;margin:0;padding:0;max-width:820px}
+.check li{border-bottom:1px solid var(--line)}
+.check label{display:flex;gap:14px;align-items:flex-start;padding:14px 0;cursor:pointer;min-height:44px}
+.check input{width:24px;height:24px;margin:1px 0 0;flex:none;accent-color:var(--red)}
+.check input:checked+span{color:var(--grey);text-decoration:line-through}
+.small{font-size:14px;color:var(--grey);margin-top:12px}
+footer{border-top:10px solid var(--ink);font-size:15px;color:var(--grey)}
+footer p{max-width:78ch;margin-top:8px}
+footer a{color:var(--ink)}
+dialog{border:0;padding:0;margin:0;width:100vw;max-width:100vw;height:100%;max-height:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.vbar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px max(16px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:2px solid var(--ink)}
+.vbar h3{flex:1 1 140px}
+.vbar .x{font:inherit;font-weight:700;background:var(--ink);color:var(--bg);border:0;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+.vbox{height:calc(100% - 120px);overflow:auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 24px}
+@media(min-width:700px){.vbox{height:calc(100% - 64px)}}
+.vbox img{display:block;width:100%;max-width:1440px;height:auto;margin:0 auto;border:1px solid var(--line);cursor:zoom-in}
+.vbox img.big{width:auto;max-width:none;cursor:zoom-out}
+.vnav{display:flex;gap:8px}
+.vnav button{font:inherit;font-weight:600;background:none;color:var(--ink);border:2px solid var(--ink);min-height:44px;min-width:44px;cursor:pointer}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:400;color:var(--grey)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <p class="meta"><b>Not live.</b> Private review, 15 December 2026</p>
+    <h1>allsurfacefix.com redesign review</h1>
+    <p class="lead">Built, checked, and faster and lighter than the live site on every page measured. Nothing ships until you sign it off: look through each page, watch the four clips, then work through the checklist.</p>
+    <nav class="scroll" aria-label="Sections">
+      <a href="#pages">Pages</a><a href="#motion">Motion clips</a><a href="#speed">Speed</a><a href="#spec">Motion spec</a><a href="#checklist">Checklist</a>
+    </nav>
+  </div>
+</header>
+
+<section id="pages" class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h2>Every page, live against the redesign</h2>
+        <p>Each picture is the first screen. Tap it for the whole page, where you can flip between live and redesign at the same spot.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Screen width">
+        <button type="button" id="w390" data-w="390" aria-pressed="true">Phone, 390</button>
+        <button type="button" id="w1440" data-w="1440" aria-pressed="false">Desktop, 1440</button>
+      </div>
+    </div>
+    <div class="routes" id="routes"></div>
+    <p class="note">Captured 15 December 2026. The live site was loaded read-only, with nothing typed or clicked; the redesign is the local build of commit 13f9d5f with live Supabase data. Reduced motion was on, so scroll effects show their finished state. In full-page phone shots, the call bar that stays at the bottom of the screen appears once, at the end of the page.</p>
+  </div>
+</section>
+
+<section id="motion" class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h2>The four signature moments</h2>
+        <p>Recorded at phone size from the local build. The dot shows where a finger is. With reduced motion turned on, the slider hint and scroll drawing are skipped and everything shows finished.</p>
+      </div>
+    </div>
+    <div class="clips" id="clips"></div>
+  </div>
+</section>
+
+<section id="speed" class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h2>Faster first paint on every page, a third lighter at home</h2>
+        <p>Like for like on a throttled phone: both sites compressed, the same three pages, cold loads. Live is allsurfacefix.com on Vercel; the redesign is the local build.</p>
+      </div>
+    </div>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Page</th><th>First paint, live → new</th><th>Largest paint, live → new</th><th>Layout shift</th><th>Blocking time</th><th>Load event</th><th>Transfer</th><th>Requests</th></tr></thead>
+        <tbody>
+          <tr><td>Home</td><td>1428 → 956 ms</td><td>1428 → 956 ms</td><td>0 → 0</td><td>0 → 0 ms</td><td>1.21 → 1.04 s</td><td><strong>246 → 165 KB</strong></td><td>9 → 23</td></tr>
+          <tr><td>Gallery</td><td>1428 → 920 ms</td><td>1428 → 1224 ms</td><td>0 → 0</td><td>0 → 0 ms</td><td>1.23 → 0.94 s</td><td>244 → 203 KB</td><td>7 → 23</td></tr>
+          <tr><td>Quote</td><td>1528 → 716 ms</td><td>1528 → 716 ms</td><td>0 → 0</td><td>3 → 0 ms</td><td>1.25 → 0.77 s</td><td>242 → 77 KB</td><td>5 → 8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cols">
+      <div>
+        <h3>How it was measured</h3>
+        <ul class="plain">
+          <li>A stand-in for Lighthouse's mobile test, which isn't installed here: Playwright driving installed Chrome, headless.</li>
+          <li>390×844 screen at 2× density, with touch. 150 ms round trip, 1.6 Mbps down, 750 kbps up, CPU slowed 4×.</li>
+          <li>A new browser for every load, two loads per page, median shown. Timings come from the browser's own performance entries, bytes from the network layer.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What to keep in mind</h3>
+        <ul class="plain">
+          <li>Two cold loads on one machine: expect about ±100 ms of noise.</li>
+          <li>The redesign makes more requests because its code is split into small per-page pieces and it shows more photos. Vercel serves them over one HTTP/2 connection, so they should cost less there than on this local test server.</li>
+          <li>The local server compresses at brotli's top level; Vercel's level may differ slightly.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="spec" class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h2>Motion spec</h2>
+        <p>Nothing loops and nothing auto-advances. Only transform, opacity and clip-path animate.</p>
+      </div>
+    </div>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Element</th><th>Trigger</th><th>Duration</th><th>Easing</th><th>Reduced motion</th></tr></thead>
+        <tbody id="spec-rows"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="checklist" class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h2>Approval checklist</h2>
+        <p>Ticks are kept on this device only.</p>
+      </div>
+    </div>
+    <ul class="check" id="check"></ul>
+    <div class="cols">
+      <div>
+        <h3>Still to fill in on the pages</h3>
+        <ul class="plain">
+          <li>Owner's name, portrait and a few words, on About.</li>
+          <li>The full list of surrounding towns, on Service area.</li>
+          <li>The Google review link, on Reviews.</li>
+          <li>Warranty and turnaround wording is held back; only "within one business day" is kept, because the live site already says it.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Not verified yet</h3>
+        <ul class="plain">
+          <li>The Vercel preview itself, which needs a login: its 404 status, redirect, headers and Supabase settings. On its home page, "See all 17 projects" means the Supabase data is there; 12 means it fell back to the built-in photos.</li>
+          <li>Safari and Firefox, where the page transitions use simpler fallbacks.</li>
+          <li>A real Lighthouse run.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p class="links">
+      <a href="https://github.com/dustin-swayze/all-surfaces-renewal/blob/redesign/2026-12-build/docs/redesign-build-2026-12.md">Full build notes on GitHub</a>
+      <a href="https://all-surfaces-renewal-47h6c29rn-dustin-swayzes-projects.vercel.app">Vercel preview</a><span>needs a Vercel login</span>
+    </p>
+    <p>Branch redesign/2026-12-build. Screenshots and clips were made by docs/review/capture-shots.mjs and capture-clips.mjs on that branch. The quote in the form clip is sample data sent only to a local test server; no form was submitted on the preview or the live site.</p>
+  </div>
+</footer>
+
+<dialog id="viewer" aria-labelledby="v-title">
+  <div class="vbar">
+    <h3 id="v-title">Page</h3>
+    <div class="seg" role="group" aria-label="Site">
+      <button type="button" id="v-live" data-s="live" aria-pressed="false">Live</button>
+      <button type="button" id="v-new" data-s="new" aria-pressed="true">Redesign</button>
+    </div>
+    <div class="vnav">
+      <button type="button" id="v-prev" aria-label="Previous page">←</button>
+      <button type="button" id="v-next" aria-label="Next page">→</button>
+    </div>
+    <button type="button" class="x" id="v-close">Close</button>
+  </div>
+  <div class="vbox" id="v-box"><img id="v-img" alt=""></div>
+</dialog>
+
+<script>
+{
+  const R = [
+    { id: 'home', name: 'Home', live: '/', next: '/', h: { 'live-390': 5701, 'new-390': 7274, 'live-1440': 3663, 'new-1440': 3981 },
+      n: 'The hero shows one of the owner’s own jobs as a before/after slider.' },
+    { id: 'services', name: 'Services', live: '/services', next: '/services', h: { 'live-390': 5184, 'new-390': 7700, 'live-1440': 3855, 'new-1440': 4685 },
+      n: 'Six services, each with its own section, then the three steps.' },
+    { id: 'gallery', name: 'Gallery', live: '/gallery', next: '/gallery', h: { 'live-390': 7600, 'new-390': 7797, 'live-1440': 4736, 'new-1440': 5253 },
+      n: 'Filters show counts; every job opens in a compare lightbox.' },
+    { id: 'reviews', name: 'Reviews', live: '/reviews', next: '/reviews', h: { 'live-390': 3103, 'new-390': 3904, 'live-1440': 1801, 'new-1440': 2002 },
+      n: 'The same six approved reviews, with the date and where each was left.' },
+    { id: 'quote', name: 'Quote', live: '/quote', next: '/quote', h: { 'live-390': 2584, 'new-390': 2682, 'live-1440': 1395, 'new-1440': 1532 },
+      n: 'Three short steps in place of one long form.' },
+    { id: 'leave-review', name: 'Leave a review', live: '/leave-review', next: '/leave-review', h: { 'live-390': 1885, 'new-390': 2409, 'live-1440': 1474, 'new-1440': 1726 },
+      n: 'The star rating works from the keyboard, and a counter shows the length.' },
+    { id: 'about', name: 'About', live: '/contact', next: '/about', h: { 'live-390': 1984, 'new-390': 3638, 'live-1440': 1234, 'new-1440': 2071 },
+      n: 'Replaces Contact: the live /contact address now redirects to /about#contact.' },
+    { id: 'service-area', name: 'Service area', live: null, next: '/service-area', h: { 'new-390': 3045, 'new-1440': 1954 },
+      n: 'A new page; the live site has nothing like it.' },
+  ];
+  const CLIPS = [
+    { id: 'slider', t: 'Before/after slider', d: 'Scrolled into view, the home slider nudges once to show it moves, then follows the finger. Arrow keys work too.' },
+    { id: 'steps', t: 'Scroll-drawn steps', d: 'The “Three steps” line and dots fill in as the section scrolls past.' },
+    { id: 'quote', t: 'Stepped quote form', d: 'Three short steps with a progress bar, a summary before sending and a thank-you in place.' },
+    { id: 'lightbox', t: 'Lightbox morph', d: 'A gallery photo grows into the lightbox, compares by drag, and shrinks back on Close.' },
+  ];
+  const SPEC = [
+    ['Buttons, chips', 'hover / press', '160ms', 'ease-out', 'instant state change'],
+    ['Link arrow nudge', 'hover / focus', '160ms', 'ease-out', 'none'],
+    ['Service card lift', 'hover / focus-within', '180ms', 'ease-out', 'none (focus ring only)'],
+    ['Headline highlight draw', 'page load, once', '450ms after 250ms', 'ease-out', 'shown fully drawn'],
+    ['Mobile menu', 'open', '220ms', 'ease-out', 'appears instantly'],
+    ['Section reveal', 'scroll (view() timeline, in @supports)', 'scroll-linked', 'linear', 'static, always visible'],
+    ['“How it works” line and dots', 'scroll (named view timeline, cover 18–48%)', 'scroll-linked', 'linear', 'line drawn, dots filled'],
+    ['Home slider hint (signature)', 'hero 60% visible, once', '1100ms after 600ms', 'cubic-bezier(.37,0,.2,1)', 'not played'],
+    ['Before/after slider', 'drag, tap, arrow keys (native range)', 'follows input', 'none', 'same, no animation'],
+    ['Quote progress bar', 'step change', '280ms', 'ease-out', 'instant'],
+    ['Quote step panel', 'step change (@starting-style)', '300ms, ±16px from direction of travel', 'ease-out', 'instant swap'],
+    ['Success panel and tick', 'submit success', '350ms, then tick clip-path 420ms', 'ease-out', 'static'],
+    ['Gallery filter reflow', 'chip click (View Transition)', 'browser default (~250ms)', 'ease-out', 'none'],
+    ['Lightbox', 'open / close (View Transition morph from thumbnail)', '340ms (fallback fade 220ms)', 'ease-out', 'none'],
+    ['Review rail', 'swipe (scroll-snap) or Prev/Next', 'native smooth scroll', 'browser', 'instant jump'],
+  ];
+  const CHECK = [
+    'Look at every page on a phone and a desktop. Check each reads right and the photos are the owner’s own jobs.',
+    'Confirm or supply: owner name and portrait, the town list, the Google review link, and any warranty or turnaround wording.',
+    'Confirm the facts used: phone, email, hours, “11 years”, the Tri-Cities service area, and “reply within one business day”.',
+    'Check that the Vercel Preview and Production settings both have VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
+    'Decide on the logo: the existing logo is kept on the new palette.',
+    'After approval only: merge to main. Then, if wanted, send one supervised real test lead on production and confirm it arrives.',
+  ];
+
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const src = (id, site, w, thumb) => `media/shots/${id}-${site}-${w}${thumb ? '.thumb' : ''}.jpg`;
+  let width = store.get('asr-review-width', '390') === '1440' ? '1440' : '390';
+
+  const routesEl = document.getElementById('routes');
+  function renderRoutes() {
+    const tw = width === '390' ? [360, 779] : [640, 400];
+    routesEl.classList.toggle('d', width === '1440');
+    routesEl.innerHTML = R.map((r, i) => {
+      const cell = (site) => {
+        if (site === 'live' && !r.live) return `<div><span class="shot"><span>Live now</span></span><div class="none">No live page</div></div>`;
+        const label = site === 'live' ? 'Live now' : 'Redesign';
+        const path = site === 'live' ? r.live : r.next;
+        return `<button type="button" class="shot" data-i="${i}" data-s="${site}" aria-label="${esc(`Open the whole ${r.name} page, ${label.toLowerCase()}, ${width} wide`)}">
+          <span class="${site}">${label} <code>${esc(path)}</code></span>
+          <img src="${src(r.id, site, width, true)}" width="${tw[0]}" height="${tw[1]}" loading="${i < 2 ? 'eager' : 'lazy'}" alt="${esc(`${r.name}, ${label.toLowerCase()}, first screen at ${width} wide`)}">
+        </button>`;
+      };
+      return `<article class="route"><div class="t"><h3>${esc(r.name)}</h3></div><p class="n">${esc(r.n)}</p><div class="pair">${cell('live')}${cell('new')}</div></article>`;
+    }).join('');
+    for (const b of document.querySelectorAll('.seg [data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === width));
+  }
+  for (const b of document.querySelectorAll('.seg [data-w]')) {
+    b.addEventListener('click', () => { width = b.dataset.w; store.set('asr-review-width', width); renderRoutes(); });
+  }
+  renderRoutes();
+
+  document.getElementById('clips').innerHTML = CLIPS.map((c) => `<figure>
+    <video src="media/clips/${c.id}.mp4" poster="media/clips/${c.id}.poster.jpg" width="390" height="844" muted loop playsinline controls preload="metadata" aria-label="${esc(c.t)}"></video>
+    <h3>${esc(c.t)}</h3><p>${esc(c.d)}</p></figure>`).join('');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const vids = [...document.querySelectorAll('#clips video')];
+  const playing = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (calm.matches) continue;
+      if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause();
+    }
+  }, { threshold: 0.35 });
+  for (const v of vids) playing.observe(v);
+
+  document.getElementById('spec-rows').innerHTML = SPEC.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+  const ticked = new Set(store.get('asr-review-checklist', []));
+  document.getElementById('check').innerHTML = CHECK.map((c, i) => `<li><label><input type="checkbox" id="chk-${i}" ${ticked.has(i) ? 'checked' : ''}><span>${esc(c)}</span></label></li>`).join('');
+  document.getElementById('check').addEventListener('change', (e) => {
+    const i = Number(e.target.id.slice(4));
+    if (e.target.checked) ticked.add(i); else ticked.delete(i);
+    store.set('asr-review-checklist', [...ticked]);
+  });
+
+  const dlg = document.getElementById('viewer');
+  const box = document.getElementById('v-box');
+  const img = document.getElementById('v-img');
+  const title = document.getElementById('v-title');
+  let cur = { i: 0, s: 'new' };
+  let want = 'new'; // the site last picked; kept across pages that have no live version
+  function show(i, pick, keepRatio) {
+    const r = R[i];
+    want = pick;
+    const s = pick === 'live' && !r.live ? 'new' : pick;
+    const ratio = keepRatio ? box.scrollTop / Math.max(1, img.offsetHeight) : 0;
+    cur = { i, s };
+    const w = Number(width);
+    img.classList.remove('big');
+    img.width = w; img.height = r.h[`${s}-${width}`];
+    img.src = src(r.id, s, width, false);
+    img.alt = `The whole ${r.name} page, ${s === 'live' ? 'live now' : 'redesign'}, ${width} wide`;
+    title.textContent = `${r.name} · ${width === '390' ? 'phone' : 'desktop'}`;
+    document.getElementById('v-live').disabled = !r.live;
+    for (const b of document.querySelectorAll('.vbar [data-s]')) b.setAttribute('aria-pressed', String(b.dataset.s === s));
+    // Same spot on the other page: wait for the new picture's height before scrolling.
+    if (keepRatio) img.decode().catch(() => {}).then(() => { box.scrollTop = ratio * img.offsetHeight; });
+  }
+  routesEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button.shot');
+    if (!b) return;
+    show(Number(b.dataset.i), b.dataset.s, false);
+    dlg.showModal();
+    box.scrollTop = 0;
+  });
+  for (const b of document.querySelectorAll('.vbar [data-s]')) b.addEventListener('click', () => show(cur.i, b.dataset.s, true));
+  const step = (d) => { show((cur.i + d + R.length) % R.length, want, false); box.scrollTop = 0; };
+  document.getElementById('v-prev').addEventListener('click', () => step(-1));
+  document.getElementById('v-next').addEventListener('click', () => step(1));
+  document.getElementById('v-close').addEventListener('click', () => dlg.close());
+  img.addEventListener('click', () => img.classList.toggle('big'));
+  dlg.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+  });
+}
+</script>
+</body>
+</html>
