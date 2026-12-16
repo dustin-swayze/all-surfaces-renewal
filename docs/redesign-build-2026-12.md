@@ -81,6 +81,12 @@ Nothing loops, and nothing auto-advances. Only transform, opacity and clip-path 
 - **After the round 2 weight cuts:** every route re-checked in headless Chrome at 390 and 1280 with the real CSP: hydrated, console clean, no overflow. axe still reports 0 violations.
   - Header-link navigation loads the next page's chunk on demand, and updates the title and canonical. Focus moves to main.
   - The two Supabase REST reads return 200 under the CSP.
+- **Review form (round 2):** run end to end against the local stubbed handler only.
+  - Submitting it empty lists three errors in a summary that takes focus, and sends nothing.
+  - The star rating works from the keyboard (Tab into the group, then the arrow keys).
+  - The character count updates as you type.
+  - The real handler accepted the submission and returned 200. It logged the review-ingest call it would have made, and the call never left the machine.
+  - The success message appears and takes focus.
 - **Quote form:** run end to end against the local stubbed handler only. The success state shows, and the handler's outbound calls were logged, not sent.
 - **No form was submitted on a preview or on the live site.**
 
@@ -134,7 +140,6 @@ Two caveats:
 
 ## Not verified
 
-- The review form against the stub. It was reviewed against the handler contract but not submitted locally.
 - The rail Prev/Next buttons, and View Transition visuals in Safari and Firefox (where the fallbacks apply).
 - The preview deployment itself, which sits behind the Vercel login: real 404 status, redirect, headers, and whether the Preview env has the `VITE_SUPABASE_*` vars (without them the gallery shows the 12 built-in jobs and reviews show the placeholder).
 - Lighthouse itself was not run (it isn't installed here). The section above is a throttled stand-in.
