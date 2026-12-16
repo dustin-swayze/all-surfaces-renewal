@@ -12,7 +12,7 @@ import { Reviews } from './pages/Reviews';
 import { ServiceArea } from './pages/ServiceArea';
 import { Services } from './pages/Services';
 import { NOT_FOUND, ROUTES, canonicalFor, type RouteMeta } from './routes';
-import { localBusinessJsonLd } from './seo';
+import { structuredData } from './seo';
 
 // Eager imports: renderToString can't wait for lazy() chunks, and every route
 // must prerender in full. The browser entry (main.tsx) code-splits instead.
@@ -32,5 +32,5 @@ export function render(path: string): string {
   );
 }
 
-export { NOT_FOUND, ROUTES, canonicalFor, localBusinessJsonLd, pageFor };
+export { NOT_FOUND, ROUTES, canonicalFor, pageFor, structuredData };
 export type { RouteMeta };

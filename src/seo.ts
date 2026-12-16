@@ -8,11 +8,12 @@ import { siteConfig, TOWNS } from './data/site';
  * Only facts the live site already states: name, phone, email, Johnson City TN
  * locality, the Tri-Cities towns, Mon–Fri 8–5 hours, Facebook page, and the six
  * services. No ratings: self-hosted reviews are not eligible for review rich
- * results, and nothing here is invented.
+ * results, and nothing here is invented. No priceRange either: the old site's
+ * script claimed "$", but no page states a price, so it is left out until the
+ * owner confirms one.
  */
 export function localBusinessJsonLd(): Record<string, unknown> {
   return {
-    '@context': 'https://schema.org',
     '@type': 'HomeAndConstructionBusiness',
     '@id': `${siteConfig.url}/#business`,
     name: siteConfig.name,
@@ -22,7 +23,6 @@ export function localBusinessJsonLd(): Record<string, unknown> {
     email: siteConfig.email,
     image: `${siteConfig.url}/images/og/og-before-after.jpg`,
     logo: `${siteConfig.url}${siteConfig.logoUrl}`,
-    priceRange: '$$',
     address: {
       '@type': 'PostalAddress',
       addressLocality: 'Johnson City',
@@ -47,5 +47,25 @@ export function localBusinessJsonLd(): Record<string, unknown> {
         itemOffered: { '@type': 'Service', name: s.title, url: `${siteConfig.url}/services#${s.id}` },
       })),
     },
+  };
+}
+
+/**
+ * The whole JSON-LD block: the business, plus a WebSite node so Google can show
+ * the business name as the site name above each result.
+ */
+export function structuredData(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${siteConfig.url}/#website`,
+        name: siteConfig.name,
+        url: `${siteConfig.url}/`,
+        publisher: { '@id': `${siteConfig.url}/#business` },
+      },
+      localBusinessJsonLd(),
+    ],
   };
 }

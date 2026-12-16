@@ -25,7 +25,7 @@ export const ROUTES: RouteMeta[] = [
     path: '/',
     file: 'index.html',
     title: `Bathtub, Countertop & Sink Refinishing in the Tri-Cities | ${brand}`,
-    description: `Bathtub, tile, sink and countertop refinishing in Johnson City, Kingsport and Bristol. Repaired and refinished in your home, not torn out. ${siteConfig.years} years of experience.`,
+    description: `Bathtub, tile, sink and countertop refinishing in Johnson City, Kingsport and Bristol. Refinished in your home, not torn out. ${siteConfig.years} years of experience.`,
   },
   {
     path: '/services',

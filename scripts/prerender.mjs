@@ -18,7 +18,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, 'dist');
 const ssrDir = resolve(root, 'dist-ssr');
 
-const { render, ROUTES, NOT_FOUND, canonicalFor, localBusinessJsonLd, pageFor } = await import(
+const { render, ROUTES, NOT_FOUND, canonicalFor, pageFor, structuredData } = await import(
   pathToFileURL(resolve(ssrDir, 'entry-server.js')).href
 );
 
@@ -33,7 +33,7 @@ const esc = (s) =>
 // JSON-LD is a data block, not a script the browser runs, so the CSP
 // (script-src 'self') does not apply to it. '<' is escaped so a value can
 // never close the element.
-const jsonLd = JSON.stringify(localBusinessJsonLd()).replace(/</g, '\\u003c');
+const jsonLd = JSON.stringify(structuredData()).replace(/</g, '\\u003c');
 const OG_IMAGE = 'https://allsurfacefix.com/images/og/og-before-after.jpg';
 
 // Each page's code is its own chunk (main.tsx). Preload the chunk this route
@@ -88,6 +88,7 @@ function head(meta, extra = []) {
     `<meta name="twitter:title" content="${esc(meta.title)}" />`,
     `<meta name="twitter:description" content="${esc(meta.description)}" />`,
     `<meta name="twitter:image" content="${OG_IMAGE}" />`,
+    `<meta name="twitter:image:alt" content="A green bathtub before refinishing, and the same tub refinished white" />`,
     `<script type="application/ld+json">${jsonLd}</script>`,
     ...extra,
   ]
