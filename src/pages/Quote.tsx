@@ -1,6 +1,69 @@
 import { PageIntro } from '../components/site/PageIntro';
+import { QuoteForm } from '../components/quote/QuoteForm';
+import { siteConfig } from '../data/site';
 
-/** Placeholder: replaced by the route port. */
 export function Quote() {
-  return <PageIntro tag="Quote" title="Quote" />;
+  return (
+    <>
+      <PageIntro
+        tag="Quote"
+        title={
+          <>
+            Request a <span className="hl">quote</span>
+          </>
+        }
+        lead="Tell us about the surface. We'll get back to you by phone, text or email, whichever you pick."
+      />
+
+      <div className="mx-auto grid max-w-6xl gap-12 px-5 pb-20 lg:grid-cols-[1.5fr_1fr]">
+        <section aria-labelledby="form-h">
+          <h2 id="form-h" className="sr-only">
+            Quote request form
+          </h2>
+          <noscript>
+            <p className="card-plain mb-6">
+              The form needs JavaScript. Please call {siteConfig.phone} or email {siteConfig.email} instead.
+            </p>
+          </noscript>
+          <QuoteForm />
+        </section>
+
+        <aside aria-labelledby="direct-h" className="self-start">
+          <div className="card-plain">
+            <h2 id="direct-h" className="text-2xl">
+              Rather talk to someone?
+            </h2>
+            <a href={siteConfig.tel} className="btn btn-ghost mt-4 w-full text-[var(--brand)]">
+              Call {siteConfig.phone}
+            </a>
+            <dl className="mt-6 grid gap-4 text-[0.95rem]">
+              <div>
+                <dt className="font-semibold">Hours</dt>
+                <dd>{siteConfig.hours}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Email</dt>
+                <dd>
+                  <a href={`mailto:${siteConfig.email}`} className="tap break-all underline">
+                    {siteConfig.email}
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Area</dt>
+                <dd>{siteConfig.serviceArea}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <h2 className="mt-10 text-2xl">What happens next</h2>
+          <ol className="steps mt-2">
+            <li>We read your request.</li>
+            <li>We get back to you the way you chose: a call, a text or an email.</li>
+            <li>We agree on a price and a time, then do the work in your home.</li>
+          </ol>
+        </aside>
+      </div>
+    </>
+  );
 }
