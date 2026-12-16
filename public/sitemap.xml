@@ -16,14 +16,19 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://allsurfacefix.com/service-area</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://allsurfacefix.com/reviews</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://allsurfacefix.com/leave-review</loc>
+    <loc>https://allsurfacefix.com/about</loc>
     <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://allsurfacefix.com/quote</loc>
@@ -31,8 +36,8 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://allsurfacefix.com/contact</loc>
+    <loc>https://allsurfacefix.com/leave-review</loc>
     <changefreq>yearly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.5</priority>
   </url>
 </urlset>
