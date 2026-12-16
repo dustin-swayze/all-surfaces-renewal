@@ -58,6 +58,7 @@ function localFile(url) {
 const titles = new Map();
 const descriptions = new Map();
 const routeIds = new Map(); // path -> Set of element ids, for anchor checks
+const h1Text = new Map(); // path -> the <h1> as plain text, for the share-card check
 const report = [];
 
 for (const [path, file] of PAGES) {
@@ -70,6 +71,7 @@ for (const [path, file] of PAGES) {
   const body = html.slice(headEnd);
   const is404 = path === '/404';
   routeIds.set(path, new Set([...body.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])));
+  h1Text.set(path, decode((body.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim());
 
   const title = decode(head.match(/<title>([^<]*)<\/title>/)?.[1] ?? '');
   const description = metaTag(head, 'name', 'description');
@@ -121,6 +123,7 @@ for (const [path, file] of PAGES) {
       if (og['image:width'] !== '1200' || og['image:height'] !== '630') fail(where, 'og:image:width/height do not say 1200×630');
     }
     if (tw.image && tw.image !== og.image) fail(where, 'twitter:image differs from og:image');
+    if (!is404 && og.image.endsWith('/og-before-after.jpg')) warn(where, 'shares the general photo, not its own card');
   }
 
   // JSON-LD: one block, valid JSON, only facts the site states.
@@ -170,6 +173,16 @@ for (const [path, file] of PAGES) {
 const serviceIds = routeIds.get('/services') ?? new Set();
 for (const [, anchor] of report.filter(([k]) => k === 'anchor')) {
   if (!serviceIds.has(anchor)) fail('/services', `JSON-LD offer anchor #${anchor} is not on the page`);
+}
+
+// The share cards are drawn by scripts/og-images.mjs, outside the build: flag a card whose headline
+// no longer matches its page, so it gets re-run.
+const cardSource = readFileSync(join(root, 'scripts', 'og-images.mjs'), 'utf8');
+for (const [, id, parts] of cardSource.matchAll(/\{ id: '([\w-]+)', h1: \[([^\]]*)\]/g)) {
+  const text = [...parts.matchAll(/'([^']*)'/g)].map((m) => m[1]).join('');
+  const path = id === 'home' ? '/' : `/${id}`;
+  if (!h1Text.has(path)) fail(`card ${id}`, 'no page for this share card');
+  else if (h1Text.get(path) !== text) fail(path, `its share card says "${text}" but the page's <h1> says "${h1Text.get(path)}": re-run scripts/og-images.mjs`);
 }
 
 // Sitemap and robots.txt.
