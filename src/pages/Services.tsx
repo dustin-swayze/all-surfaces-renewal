@@ -1,6 +1,111 @@
+import { Link } from 'react-router-dom';
+import { ProcessSteps } from '../components/motion/ProcessSteps';
 import { PageIntro } from '../components/site/PageIntro';
+import { QuoteCta } from '../components/site/QuoteCta';
+import { services } from '../data/services';
+import { imgAttrs } from '../lib/images';
 
-/** Placeholder: replaced by the route port. */
+const MATERIALS = ['Porcelain', 'Fiberglass', 'Acrylic', 'Cultured marble', 'Laminate', 'Tile'];
+
 export function Services() {
-  return <PageIntro tag="Services" title="Services" />;
+  return (
+    <>
+      <PageIntro
+        tag="Services"
+        title={
+          <>
+            Repair and refinishing, <span className="hl">in your home</span>
+          </>
+        }
+        lead="Six kinds of work, all done on the surface you already have. No demolition and nothing to haul away."
+      />
+
+      <nav aria-label="Services on this page" className="mx-auto max-w-6xl px-5">
+        <ul className="flex flex-wrap gap-2">
+          {services.map((s) => (
+            <li key={s.id}>
+              <a href={`#${s.id}`} className="chip">
+                {s.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="mx-auto max-w-6xl px-5 pb-16 pt-8">
+        {services.map((s, i) => (
+          <article
+            key={s.id}
+            id={s.id}
+            aria-labelledby={`${s.id}-h`}
+            className="grid scroll-mt-6 gap-10 border-t border-[var(--line)] py-12 md:grid-cols-2 md:items-center"
+          >
+            <div className={i % 2 ? 'md:order-2' : undefined}>
+              <h2 id={`${s.id}-h`} className="text-3xl">
+                {s.title}
+              </h2>
+              <p className="lead mt-3">{s.short}</p>
+              <p className="mt-3 max-w-[36rem]">{s.long}</p>
+              <ul className="ticks mt-5">
+                {s.points.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+              <Link to={`/quote?service=${s.id}`} className="arrow-link tap mt-5 font-semibold underline">
+                Ask about {s.title.toLowerCase()}{' '}
+                <span className="arr" aria-hidden="true">
+                  →
+                </span>
+              </Link>
+            </div>
+            {s.photo ? (
+              <div className="photo-stack reveal">
+                <div className="photo aspect-[4/3]">
+                  <img
+                    {...imgAttrs(`/images/gallery/${s.photo.file}`, '(min-width: 768px) 50vw, 100vw')}
+                    alt={s.photo.alt}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="card-plain reveal">
+                <p className="tag">Surfaces we work on</p>
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {MATERIALS.map((m) => (
+                    <li key={m} className="town">
+                      {m}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+
+      <section aria-labelledby="how-h" className="on-dark bg-[var(--brand)] text-white">
+        <div className="mx-auto max-w-6xl px-5 py-16">
+          <p className="tag">How a refinish works</p>
+          <h2 id="how-h" className="mt-3 text-3xl sm:text-4xl">
+            Repair first, then a new finish
+          </h2>
+          <ProcessSteps
+            className="mt-8"
+            steps={[
+              { title: 'Fix the damage', body: 'Chips are filled and cracks repaired before any finish goes on.' },
+              { title: 'Bond a new finish', body: 'A durable coating goes over your existing surface. No demolition.' },
+              {
+                title: 'Match your room',
+                body: 'White, or a custom color: red, stone-look and gray are all in the gallery.',
+              },
+            ]}
+          />
+        </div>
+      </section>
+
+      <QuoteCta />
+    </>
+  );
 }
