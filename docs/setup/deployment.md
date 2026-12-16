@@ -1,5 +1,7 @@
 # Deployment
 
+> Also deployable on Cloudflare Pages: see [cloudflare-pages.md](cloudflare-pages.md).
+
 The site is a static Vite build hosted on Vercel at `https://allsurfacefix.com`.
 
 ## Deploy pipeline

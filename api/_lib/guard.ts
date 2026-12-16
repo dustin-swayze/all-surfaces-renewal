@@ -65,7 +65,7 @@ function clientIp(req: VercelRequest): string {
   return first || "unknown";
 }
 
-function rateLimited(key: string, limit: number, windowMs: number): number {
+export function rateLimited(key: string, limit: number, windowMs: number): number {
   const now = Date.now();
   if (buckets.size > 5000) {
     for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k);
