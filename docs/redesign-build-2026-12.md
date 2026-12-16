@@ -3,8 +3,12 @@
 Branch: `redesign/2026-12-build`, cut from `main` at c7ebd24 (the security pass).
 **Not merged and not live.** Nothing ships until the owner signs off (see the checklist at the end).
 
-- Preview (needs a Vercel login): https://all-surfaces-renewal-iwsdgiq4r-dustin-swayzes-projects.vercel.app
-- Build log: https://vercel.com/dustin-swayzes-projects/all-surfaces-renewal/2pa3pATvzEPMG5qNxs1Uax4YM164 (status: success)
+- Preview of the latest site build, a0e0447 (needs a Vercel login): https://all-surfaces-renewal-r0o1cv6wf-dustin-swayzes-projects.vercel.app
+- Build log: https://vercel.com/dustin-swayzes-projects/all-surfaces-renewal/AG17Yp2GQhZqxuBQeFRLpBYh41P9 (status: success)
+- Supabase data on the preview: open the home page.
+  - "See all 17 projects" means the build could read Supabase (the `VITE_SUPABASE_*` variables are set for Preview).
+  - "See all 12 projects" means it fell back to the built-in photos.
+  - Reviews should show 6 approved reviews.
 - Later pushes get a new deployment URL. The branch alias is in the Vercel dashboard under Deployments.
 
 ## What changed
@@ -140,7 +144,7 @@ Two caveats:
 
 ## Not verified
 
-- The rail Prev/Next buttons, and View Transition visuals in Safari and Firefox (where the fallbacks apply).
+- View Transition visuals in Safari and Firefox, where the fallbacks apply. (The rail's Previous/Next buttons were checked in Chrome: Next moves one card, and Previous turns on.)
 - The preview deployment itself, which sits behind the Vercel login: real 404 status, redirect, headers, and whether the Preview env has the `VITE_SUPABASE_*` vars (without them the gallery shows the 12 built-in jobs and reviews show the placeholder).
 - Lighthouse itself was not run (it isn't installed here). The section above is a throttled stand-in.
 - Chrome logs a warning for `browsing-topics` in the existing Permissions-Policy header. That header came from the security pass and was left as is.
