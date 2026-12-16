@@ -3,8 +3,8 @@
 Branch: `redesign/2026-12-build`, cut from `main` at c7ebd24 (the security pass).
 **Not merged and not live.** Nothing ships until the owner signs off (see the checklist at the end).
 
-- Preview of the latest site build, a0e0447 (needs a Vercel login): https://all-surfaces-renewal-r0o1cv6wf-dustin-swayzes-projects.vercel.app
-- Build log: https://vercel.com/dustin-swayzes-projects/all-surfaces-renewal/AG17Yp2GQhZqxuBQeFRLpBYh41P9 (status: success)
+- Preview of the latest site build, 13f9d5f (needs a Vercel login): https://all-surfaces-renewal-47h6c29rn-dustin-swayzes-projects.vercel.app
+- Build log: https://vercel.com/dustin-swayzes-projects/all-surfaces-renewal/65XiYn1ATTqFidJsXiZkJMSyd5EP (status: success)
 - Supabase data on the preview: open the home page.
   - "See all 17 projects" means the build could read Supabase (the `VITE_SUPABASE_*` variables are set for Preview).
   - "See all 12 projects" means it fell back to the built-in photos.
@@ -85,6 +85,7 @@ Nothing loops, and nothing auto-advances. Only transform, opacity and clip-path 
 - **After the round 2 weight cuts:** every route re-checked in headless Chrome at 390 and 1280 with the real CSP: hydrated, console clean, no overflow. axe still reports 0 violations.
   - Header-link navigation loads the next page's chunk on demand, and updates the title and canonical. Focus moves to main.
   - The two Supabase REST reads return 200 under the CSP.
+  - The client-only render path used by `npm run dev` (empty `#root`, so `createRoot` and lazy pages) renders home, gallery, quote and the 404 with a clean console.
 - **Review form (round 2):** run end to end against the local stubbed handler only.
   - Submitting it empty lists three errors in a summary that takes focus, and sends nothing.
   - The star rating works from the keyboard (Tab into the group, then the arrow keys).
