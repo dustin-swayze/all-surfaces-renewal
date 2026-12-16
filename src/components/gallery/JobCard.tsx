@@ -9,18 +9,16 @@ function Photo({
   label,
   sizes,
   wide = false,
-  imgRef,
 }: {
   src: string;
   alt: string;
   label: string;
   sizes: string;
   wide?: boolean;
-  imgRef?: Ref<HTMLImageElement>;
 }) {
   return (
     <div className={`photo ${wide ? 'aspect-[8/5]' : 'aspect-[4/5]'}`}>
-      <img ref={imgRef} {...imgAttrs(src, sizes)} alt={alt} loading="lazy" decoding="async" />
+      <img {...imgAttrs(src, sizes)} alt={alt} loading="lazy" decoding="async" />
       <span className="photo-label" aria-hidden="true">
         {label}
       </span>
@@ -37,18 +35,19 @@ export function JobCard({
   job,
   stack = false,
   action,
-  afterRef,
+  mediaRef,
   className = '',
 }: {
   job: GalleryItem;
   stack?: boolean;
   action?: ReactNode;
-  afterRef?: Ref<HTMLImageElement>;
+  /** The photo block, for the gallery lightbox's view transition. */
+  mediaRef?: Ref<HTMLDivElement>;
   className?: string;
 }) {
   return (
     <figure className={className}>
-      <div className={`job-media ${stack ? 'photo-stack' : ''}`}>
+      <div ref={mediaRef} className={`job-media ${stack ? 'photo-stack' : ''}`}>
         {job.beforeImage ? (
           <div className="grid grid-cols-2 gap-2">
             <Photo
@@ -62,7 +61,6 @@ export function JobCard({
               alt={altFor(job.afterImage, 'after', job.title)}
               label="After"
               sizes="(min-width: 1024px) 280px, (min-width: 640px) 25vw, 50vw"
-              imgRef={afterRef}
             />
           </div>
         ) : (
@@ -72,7 +70,6 @@ export function JobCard({
             label="Finished"
             sizes="(min-width: 1024px) 560px, (min-width: 640px) 50vw, 100vw"
             wide
-            imgRef={afterRef}
           />
         )}
         {action}

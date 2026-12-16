@@ -1,6 +1,305 @@
+import { useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { BeforeAfter, fitFrame } from '../components/motion/BeforeAfter';
+import { JobCard } from '../components/gallery/JobCard';
 import { PageIntro } from '../components/site/PageIntro';
+import { QuoteCta } from '../components/site/QuoteCta';
+import { altFor, CATEGORY_LABELS } from '../data/galleryItems';
+import { useGalleryItems } from '../hooks/useGalleryItems';
+import { imgAttrs } from '../lib/images';
+import type { GalleryCategory, GalleryItem } from '../types';
 
-/** Placeholder: replaced by the gallery build. */
+type Filter = 'all' | GalleryCategory;
+const CATEGORY_ORDER: GalleryCategory[] = ['bathtub', 'bathroom', 'countertop', 'sink', 'repair', 'other'];
+const LIGHTBOX_SIZES = '(min-width: 1024px) 700px, 94vw';
+
+/** Frame proportions for the original photos (known sizes); dashboard photos size themselves on load. */
+function aspectFor(url: string): string {
+  const { width, height } = imgAttrs(url, '');
+  if (!width || !height) return 'aspect-[4/5]';
+  if (width === height) return 'aspect-square';
+  return width > height ? 'aspect-[4/3]' : 'aspect-[3/4]';
+}
+
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+};
+
+/** View Transitions only when supported and the visitor hasn't asked for less motion. */
+function viewTransition(): ViewTransitionDoc['startViewTransition'] | null {
+  const doc = document as ViewTransitionDoc;
+  if (typeof doc.startViewTransition !== 'function') return null;
+  if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return null;
+  return doc.startViewTransition.bind(doc);
+}
+
+function onScreen(el: Element | null | undefined) {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < window.innerHeight;
+}
+
+/**
+ * Before and after gallery, fed by the dashboard (Supabase gallery_items, with
+ * the build-time snapshot and the original photos as fallbacks).
+ *
+ * - Filter chips: aria-pressed plus a visible check mark, and a status line
+ *   that announces the count. When View Transitions are available, the cards
+ *   glide to their new places so it's clear what the filter did.
+ * - Each card opens a <dialog> with the comparison slider; the photo block
+ *   morphs out of its thumbnail (View Transitions), or the dialog fades in
+ *   where those aren't supported. Reduced motion: it just opens.
+ * Every job is in the prerendered HTML; nothing here needs JavaScript to be seen.
+ */
 export function Gallery() {
-  return <PageIntro tag="Gallery" title="Gallery" />;
+  const { items } = useGalleryItems();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [filtered, setFiltered] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const mediaRefs = useRef(new Map<string, HTMLDivElement>());
+  const openerRefs = useRef(new Map<string, HTMLButtonElement>());
+
+  const categories = useMemo(
+    () => CATEGORY_ORDER.filter((c) => items.some((j) => j.category === c)),
+    [items],
+  );
+  const shown = filter === 'all' ? items : items.filter((j) => j.category === filter);
+  const openIndex = openId ? shown.findIndex((j) => j.id === openId) : -1;
+  const current: GalleryItem | null = openIndex >= 0 ? shown[openIndex] : null;
+
+  function applyFilter(next: Filter) {
+    if (next === filter) return;
+    const vt = viewTransition();
+    if (!vt) {
+      setFiltered(true);
+      setFilter(next);
+      return;
+    }
+    // Name each visible card so the transition can move it to its new place.
+    const named: HTMLElement[] = [];
+    document.querySelectorAll<HTMLElement>('.job[data-job]').forEach((li, i) => {
+      if (i > 40 || !onScreen(li)) return;
+      li.style.setProperty('view-transition-name', `job-${li.dataset.job}`);
+      named.push(li);
+    });
+    vt(() => {
+      flushSync(() => {
+        setFiltered(true);
+        setFilter(next);
+      });
+      document.querySelectorAll<HTMLElement>('.job[data-job]').forEach((li) => {
+        if (!li.style.getPropertyValue('view-transition-name') && onScreen(li)) {
+          li.style.setProperty('view-transition-name', `job-${li.dataset.job}`);
+          named.push(li);
+        }
+      });
+    }).finished.finally(() => named.forEach((li) => li.style.removeProperty('view-transition-name')));
+  }
+
+  function frameIn(dialog: HTMLDialogElement) {
+    return dialog.querySelector<HTMLElement>('.ba-frame, .photo');
+  }
+
+  function open(job: GalleryItem) {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const show = () => {
+      flushSync(() => setOpenId(job.id));
+      if (!dialog.open) dialog.showModal();
+    };
+    const vt = viewTransition();
+    const thumb = mediaRefs.current.get(job.id);
+    if (!vt || !thumb) {
+      dialog.removeAttribute('data-vt');
+      show();
+      return;
+    }
+    dialog.setAttribute('data-vt', '');
+    thumb.style.setProperty('view-transition-name', 'lb-photo');
+    let frame: HTMLElement | null = null;
+    vt(() => {
+      thumb.style.removeProperty('view-transition-name');
+      show();
+      frame = frameIn(dialog);
+      frame?.style.setProperty('view-transition-name', 'lb-photo');
+    }).finished.finally(() => frame?.style.removeProperty('view-transition-name'));
+  }
+
+  function close() {
+    const dialog = dialogRef.current;
+    if (!dialog || !dialog.open) return;
+    const id = openId;
+    const opener = id ? openerRefs.current.get(id) : undefined;
+    const finish = () => {
+      dialog.close();
+      flushSync(() => setOpenId(null));
+      opener?.focus();
+    };
+    const vt = viewTransition();
+    const thumb = id ? mediaRefs.current.get(id) : undefined;
+    const frame = frameIn(dialog);
+    if (!vt || !thumb || !frame || !onScreen(thumb)) {
+      finish();
+      return;
+    }
+    frame.style.setProperty('view-transition-name', 'lb-photo');
+    vt(() => {
+      frame.style.removeProperty('view-transition-name');
+      finish();
+      thumb.style.setProperty('view-transition-name', 'lb-photo');
+    }).finished.finally(() => thumb.style.removeProperty('view-transition-name'));
+  }
+
+  function step(dir: 1 | -1) {
+    if (openIndex < 0 || shown.length < 2) return;
+    const next = shown[(openIndex + dir + shown.length) % shown.length];
+    setOpenId(next.id);
+  }
+
+  return (
+    <>
+      <PageIntro
+        tag="Our work"
+        title={
+          <>
+            Before and after, <span className="hl">our own jobs</span>
+          </>
+        }
+        lead="Every photo here is a job we did. No stock images, no renderings. Open any job to compare the before and after up close."
+      />
+
+      <section aria-labelledby="projects-h" className="mx-auto max-w-6xl px-5 pb-16">
+        <h2 id="projects-h" className="sr-only">
+          Projects
+        </h2>
+        <div role="group" aria-label="Show projects by type" className="flex flex-wrap gap-2">
+          {(['all', ...categories] as Filter[]).map((f) => {
+            const on = f === filter;
+            const count = f === 'all' ? items.length : items.filter((j) => j.category === f).length;
+            return (
+              <button key={f} type="button" aria-pressed={on} onClick={() => applyFilter(f)} className="chip">
+                {on ? <span aria-hidden="true">✓</span> : null}
+                {f === 'all' ? 'All' : CATEGORY_LABELS[f]}
+                <span className="chip-count">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p role="status" className="mt-4 text-sm text-[var(--muted)]">
+          Showing {shown.length} of {items.length} projects
+          {filter === 'all' ? '' : `: ${CATEGORY_LABELS[filter]}`}
+        </p>
+
+        <ul className="job-grid mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2" data-filtered={filtered ? '' : undefined}>
+          {shown.map((j) => (
+            <li key={j.id} className="job" data-job={j.id}>
+              <JobCard
+                job={j}
+                className="reveal"
+                mediaRef={(el) => {
+                  if (el) mediaRefs.current.set(j.id, el);
+                  else mediaRefs.current.delete(j.id);
+                }}
+                action={
+                  <button
+                    type="button"
+                    className="job-open"
+                    ref={(el) => {
+                      if (el) openerRefs.current.set(j.id, el);
+                      else openerRefs.current.delete(j.id);
+                    }}
+                    aria-haspopup="dialog"
+                    aria-label={`${j.beforeImage ? 'Compare before and after' : 'View larger'}: ${j.title}`}
+                    onClick={() => open(j)}
+                  >
+                    <span className="job-hint" aria-hidden="true">
+                      {j.beforeImage ? 'Compare' : 'View larger'}
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        {j.beforeImage ? <path d="M9 6l-6 6 6 6M15 6l6 6-6 6" /> : <path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />}
+                      </svg>
+                    </span>
+                  </button>
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <dialog
+        ref={dialogRef}
+        className="lightbox"
+        aria-labelledby={current ? 'lb-title' : undefined}
+        onCancel={(e) => {
+          e.preventDefault();
+          close();
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) close(); // a click on the backdrop
+        }}
+      >
+        {current ? (
+          <div className="lightbox-inner">
+            <div className="flex items-center justify-between gap-3 md:col-span-2">
+              <p className="tag">
+                {openIndex + 1} of {shown.length}
+                {current.category ? ` · ${CATEGORY_LABELS[current.category] ?? ''}` : ''}
+              </p>
+              <button type="button" className="btn btn-ghost text-[var(--brand)]" onClick={close}>
+                Close
+              </button>
+            </div>
+            <div className="lightbox-media">
+              {current.beforeImage ? (
+                <BeforeAfter
+                  key={current.id}
+                  before={{ src: current.beforeImage, alt: altFor(current.beforeImage, 'before', current.title) }}
+                  after={{ src: current.afterImage, alt: altFor(current.afterImage, 'after', current.title) }}
+                  label={`Before and after: ${current.title}`}
+                  sizes={LIGHTBOX_SIZES}
+                  aspect={aspectFor(current.afterImage)}
+                  fitToAfter={!imgAttrs(current.afterImage, '').width}
+                  priority
+                />
+              ) : (
+                <div key={current.id} className={`photo ${aspectFor(current.afterImage)}`}>
+                  <img
+                    {...imgAttrs(current.afterImage, LIGHTBOX_SIZES)}
+                    alt={altFor(current.afterImage, 'finished', current.title)}
+                    decoding="async"
+                    onLoad={imgAttrs(current.afterImage, '').width ? undefined : (e) => fitFrame(e, e.currentTarget.parentElement)}
+                  />
+                  <span className="photo-label" aria-hidden="true">
+                    Finished
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="grid content-start gap-3">
+              <h2 id="lb-title" className="text-2xl">
+                {current.title}
+              </h2>
+              {current.description ? <p className="text-[var(--muted)]">{current.description}</p> : null}
+              {current.beforeImage ? (
+                <p className="ba-help">Drag or tap the photo, or use the arrow keys, to compare.</p>
+              ) : null}
+              {shown.length > 1 ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-ghost text-[var(--brand)]" onClick={() => step(-1)}>
+                    <span aria-hidden="true">←</span> Previous
+                  </button>
+                  <button type="button" className="btn btn-ghost text-[var(--brand)]" onClick={() => step(1)}>
+                    Next <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </dialog>
+
+      <QuoteCta title="Have a surface like one of these?" dark />
+    </>
+  );
 }

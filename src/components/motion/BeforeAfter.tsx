@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type PointerEvent, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent, type SyntheticEvent } from 'react';
 import { imgAttrs } from '../../lib/images';
 
 interface Photo {
@@ -20,11 +20,23 @@ interface BeforeAfterProps {
   /** Play the one-time glide that shows the divider can move (home hero only). */
   hint?: boolean;
   className?: string;
-  /** The after <img>, for the gallery lightbox's view transition. */
-  afterRef?: Ref<HTMLImageElement>;
+  /**
+   * Size the frame to the after photo once it loads (photos from the dashboard
+   * have unknown proportions). Only for frames that aren't in the first paint,
+   * like the gallery lightbox, because it changes the frame's height.
+   */
+  fitToAfter?: boolean;
 }
 
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
+
+/** Give a frame the loaded photo's proportions (CSSOM, so the CSP allows it). */
+export function fitFrame(e: SyntheticEvent<HTMLImageElement>, frame: HTMLElement | null) {
+  const img = e.currentTarget;
+  if (frame && img.naturalWidth && img.naturalHeight) {
+    frame.style.setProperty('aspect-ratio', `${img.naturalWidth} / ${img.naturalHeight}`);
+  }
+}
 const STEP = 5;
 
 function valueText(v: number) {
@@ -53,7 +65,7 @@ export function BeforeAfter({
   priority = false,
   hint = false,
   className = '',
-  afterRef,
+  fitToAfter = false,
 }: BeforeAfterProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -155,7 +167,14 @@ export function BeforeAfter({
         onPointerCancel={() => (gesture.current = null)}
       >
         <div className="ba-layer ba-after">
-          <img ref={afterRef} {...a} {...load} alt={after.alt} decoding="async" draggable={false} data-after="" />
+          <img
+            {...a}
+            {...load}
+            alt={after.alt}
+            decoding="async"
+            draggable={false}
+            onLoad={fitToAfter ? (e) => fitFrame(e, frameRef.current) : undefined}
+          />
           <span className="ba-label" aria-hidden="true">
             After
           </span>
