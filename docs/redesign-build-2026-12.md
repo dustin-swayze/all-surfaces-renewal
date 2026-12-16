@@ -31,7 +31,7 @@ Branch: `redesign/2026-12-build`, cut from `main` at c7ebd24 (the security pass)
   - **Result:** the main bundle went from 457 KB to 179 KB (132 → 59 KB gzipped), and a page now loads 51–63 KB of compressed JS in total.
   - **One image preload:** only the home hero photo is preloaded and fetched at high priority.
   - **Still loaded in full:** dashboard-uploaded gallery photos come straight from Supabase Storage as full-size JPEGs (115–434 KB). They load lazily, but resizing them would need Supabase's paid image transforms or an image step in the build.
-  - `@supabase/supabase-js` is still listed in package.json but no longer imported. It can be removed in a cleanup.
+  - `@supabase/supabase-js` is removed from package.json, since nothing imports it any more.
 - **Sitemap:** updated (adds about and service-area, drops contact).
 - **CSP:** no inline scripts or styles. Dynamic values (slider position, view-transition names) go through CSSOM, which the CSP allows.
 - **Local preview:** `npm run preview` runs `scripts/serve-dist.mjs`. It serves `dist` with the vercel.json headers, redirects and 404.
