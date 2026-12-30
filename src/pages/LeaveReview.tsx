@@ -44,6 +44,13 @@ export function LeaveReview() {
 
   useEffect(() => {
     startedAt.current = Date.now();
+    // A star tapped or words typed before the page's scripts arrived are on the form
+    // already; the rating and the review live in state, so take them from there.
+    const form = formRef.current;
+    const typed = form?.querySelector<HTMLTextAreaElement>('textarea[name="text"]')?.value;
+    const star = form?.querySelector<HTMLInputElement>('input[name="rating"]:checked')?.value;
+    if (typed) setText(typed);
+    if (star) setRating(Number(star));
   }, [run]);
 
   const errorFields = ORDER.filter((f) => errors[f]);

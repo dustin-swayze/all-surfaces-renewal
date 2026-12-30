@@ -101,6 +101,9 @@ export function QuoteForm() {
   const [photoResult, setPhotoResult] = useState<'none' | 'sent' | 'partial' | 'not-sent'>('none');
   const [restored, setRestored] = useState(false);
   const photoWork = useRef<Promise<unknown>[]>([]);
+  // The photos as they are now. Sending waits for photos still being prepared, and
+  // those arrive after send() started, so they are read from here, not from `photos`.
+  const latestPhotos = useRef<ShrunkPhoto[]>([]);
 
   const formRef = useRef<HTMLFormElement>(null);
   const serviceRef = useRef<HTMLSelectElement>(null);
@@ -162,6 +165,11 @@ export function QuoteForm() {
   useEffect(() => {
     if (asked && serviceRef.current && services.some((s) => s.id === asked)) {
       serviceRef.current.value = asked;
+      // Applied once, then out of the address: after a reload the form keeps what
+      // the customer picked since (saved with the draft), not the link's choice.
+      const url = new URL(window.location.href);
+      url.searchParams.delete('service');
+      window.history.replaceState(window.history.state, '', url);
     }
   }, [asked, run]);
 
@@ -243,7 +251,7 @@ export function QuoteForm() {
       // Photos still being prepared are waited for, then sent as JPEG data.
       await Promise.allSettled(photoWork.current);
       const photoData = await Promise.all(
-        photos.map(async (p, i) => ({ name: `photo-${i + 1}.jpg`, type: 'image/jpeg', data: await blobToBase64(p.blob) })),
+        latestPhotos.current.map(async (p, i) => ({ name: `photo-${i + 1}.jpg`, type: 'image/jpeg', data: await blobToBase64(p.blob) })),
       );
       const lead = {
         name,
@@ -318,6 +326,7 @@ export function QuoteForm() {
     setServerError('');
     setStatus('idle');
     setPhotos([]);
+    latestPhotos.current = [];
     setPhotoResult('none');
     photoWork.current = [];
     setRun((n) => n + 1);
@@ -485,7 +494,10 @@ export function QuoteForm() {
           <PhotoPicker
             id={pid('photos')}
             photos={photos}
-            onChange={setPhotos}
+            onChange={(next) => {
+              latestPhotos.current = next;
+              setPhotos(next);
+            }}
             onWork={(job) => photoWork.current.push(job)}
           />
         ) : null}
