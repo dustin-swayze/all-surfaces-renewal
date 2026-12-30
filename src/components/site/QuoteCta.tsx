@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ArrowText } from './ArrowText';
 import { answersTopics } from '../../data/owner-facts';
 import { siteConfig } from '../../data/site';
 
@@ -32,10 +33,7 @@ export function QuoteCta({
               to="/before-you-book"
               className={`arrow-link tap mt-3 font-semibold underline ${dark ? 'text-white' : 'text-[var(--brand)]'}`}
             >
-              Questions first? {answersTopics()}{'\u00a0'}
-              <span className="arr" aria-hidden="true">
-                →
-              </span>
+              <ArrowText>{`Questions first? ${answersTopics()}`}</ArrowText>
             </Link>
           ) : null}
         </div>

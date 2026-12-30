@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ArrowText } from '../components/site/ArrowText';
 import { ProcessSteps } from '../components/motion/ProcessSteps';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
@@ -71,19 +72,13 @@ export function Services() {
               </ul>
               <div className="mt-5 grid justify-items-start">
                 <Link to={`/quote?service=${s.id}`} className="arrow-link tap font-semibold underline">
-                  Ask about {s.title.toLowerCase()}{'\u00a0'}
-                  <span className="arr" aria-hidden="true">
-                    →
-                  </span>
+                  <ArrowText>{`Ask about ${s.title.toLowerCase()}`}</ArrowText>
                 </Link>
                 {(() => {
                   const jobs = jobsFor(s.id);
                   return jobs ? (
                     <Link to={`/gallery?type=${jobs.category}`} className="arrow-link tap text-[var(--muted)] underline">
-                      See our {jobs.count} {jobs.noun} {jobs.count === 1 ? 'job' : 'jobs'}{'\u00a0'}
-                      <span className="arr" aria-hidden="true">
-                        →
-                      </span>
+                      <ArrowText>{`See our ${jobs.count} ${jobs.noun} ${jobs.count === 1 ? 'job' : 'jobs'}`}</ArrowText>
                     </Link>
                   ) : null;
                 })()}
@@ -134,10 +129,7 @@ export function Services() {
             ]}
           />
           <Link to="/before-you-book#peeling" className="arrow-link tap mt-8 font-semibold text-white underline">
-            Peeling, cure time and fumes, answered{'\u00a0'}
-            <span className="arr" aria-hidden="true">
-              →
-            </span>
+            <ArrowText>Peeling, cure time and fumes, answered</ArrowText>
           </Link>
         </div>
       </section>

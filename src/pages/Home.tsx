@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ArrowText } from '../components/site/ArrowText';
 import { BeforeAfter } from '../components/motion/BeforeAfter';
 import { JobCard } from '../components/gallery/JobCard';
 import { ReviewRail } from '../components/reviews/ReviewRail';
@@ -106,10 +107,7 @@ export function Home() {
             </h2>
           </div>
           <Link to="/gallery" className="arrow-link tap font-semibold underline">
-            See all {items.length} projects{'\u00a0'}
-            <span className="arr" aria-hidden="true">
-              →
-            </span>
+            <ArrowText>{`See all ${items.length} projects`}</ArrowText>
           </Link>
         </div>
         <div className="mt-10 grid gap-10 md:grid-cols-3">
@@ -128,10 +126,7 @@ export function Home() {
               </h2>
             </div>
             <Link to="/services" className="arrow-link tap font-semibold underline">
-              All services{'\u00a0'}
-              <span className="arr" aria-hidden="true">
-                →
-              </span>
+              <ArrowText>All services</ArrowText>
             </Link>
           </div>
           <ul className="mt-8 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
@@ -141,10 +136,7 @@ export function Home() {
                   <div>
                     <h3 className="text-xl">
                       <Link to={`/services#${s.id}`}>
-                        {s.title}{'\u00a0'}
-                        <span className="arr" aria-hidden="true">
-                          →
-                        </span>
+                        <ArrowText>{s.title}</ArrowText>
                       </Link>
                     </h3>
                     <p className="mt-1 text-[var(--on-dark)]">{s.short}</p>
@@ -171,10 +163,7 @@ export function Home() {
             </ul>
           </div>
           <Link to="/service-area" className="arrow-link tap font-semibold underline">
-            Where we work{'\u00a0'}
-            <span className="arr" aria-hidden="true">
-              →
-            </span>
+            <ArrowText>Where we work</ArrowText>
           </Link>
         </div>
       </section>
@@ -189,17 +178,11 @@ export function Home() {
           </div>
           <div className="flex flex-wrap gap-x-6">
             <Link to="/reviews" className="arrow-link tap font-semibold underline">
-              All reviews{'\u00a0'}
-              <span className="arr" aria-hidden="true">
-                →
-              </span>
+              <ArrowText>All reviews</ArrowText>
             </Link>
             {OWNER_FACTS.googleReviewsUrl ? (
               <a href={OWNER_FACTS.googleReviewsUrl} className="arrow-link tap font-semibold underline" rel="noreferrer">
-                Our reviews on Google{'\u00a0'}
-                <span className="arr" aria-hidden="true">
-                  →
-                </span>
+                <ArrowText>Our reviews on Google</ArrowText>
               </a>
             ) : null}
           </div>

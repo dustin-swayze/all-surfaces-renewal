@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ArrowText } from '../components/site/ArrowText';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteForm } from '../components/quote/QuoteForm';
 import { ReviewCard } from '../components/reviews/ReviewCard';
@@ -79,10 +80,7 @@ export function Quote() {
             <li>We agree on a price and a time, then do the work in your home.</li>
           </ol>
           <Link to="/before-you-book" className="arrow-link tap mt-6 font-semibold underline">
-            {answersTopics()}: before you book{'\u00a0'}
-            <span className="arr" aria-hidden="true">
-              →
-            </span>
+            <ArrowText>{`${answersTopics()}: before you book`}</ArrowText>
           </Link>
 
           {review ? (

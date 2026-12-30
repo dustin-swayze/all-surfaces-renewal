@@ -140,6 +140,14 @@
     align-items: center;
     min-height: 44px;
   }
+  /* An arrow link wraps like text, still 44px tall: as a flex box its arrow would
+     sit apart at the right edge with its own underline. ArrowText keeps the last
+     word and the arrow together. Not a motion rule: it holds with reduced motion. */
+  .arrow-link.tap {
+    display: inline-block;
+    padding-block: 0.6rem;
+    text-wrap: pretty;
+  }
   .tag {
     font: 600 0.78rem/1.2 theme('fontFamily.sans');
     letter-spacing: 0.08em;
@@ -1155,15 +1163,6 @@
   }
   .rail-btn:hover:not([aria-disabled='true']) {
     transform: translateY(-2px);
-  }
-  /* An arrow link that wraps on a phone keeps its arrow at the end of the text
-     (as a flex box the arrow would sit apart at the right edge). Still 44px tall.
-     The arrow is an inline-block, which a line may break before even after a
-     no-break space; text-wrap: pretty stops it ending up alone on the last line. */
-  .arrow-link.tap {
-    display: inline-block;
-    padding-block: 0.6rem;
-    text-wrap: pretty;
   }
   .arrow-link .arr {
     display: inline-block;
