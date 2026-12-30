@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { OwnerNote } from '../components/site/OwnerNote';
 import { PageIntro } from '../components/site/PageIntro';
 import { StarRatingInput } from '../components/StarRatingInput';
+import { OWNER_FACTS } from '../data/owner-facts';
 import { siteConfig } from '../data/site';
 
 type Status = 'idle' | 'sending' | 'success';
@@ -152,7 +154,8 @@ export function LeaveReview() {
         lead="Were we great? We’d love to hear about it. Reviews help other folks decide whether we’re the right fit for their project."
       />
 
-      <div className="mx-auto max-w-3xl px-5 pb-20">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-20 lg:grid-cols-[minmax(0,42rem)_minmax(0,18rem)] lg:justify-between">
+        <div className="min-w-0">
         {status === 'success' ? (
           <div ref={doneRef} tabIndex={-1} role="status" className="ok-panel is-new">
             <svg
@@ -315,6 +318,23 @@ export function LeaveReview() {
               </p>
             </div>
           </form>
+        )}
+        </div>
+
+        {OWNER_FACTS.googleReviewsUrl ? (
+          <aside aria-labelledby="google-h" className="card-plain self-start">
+            <h2 id="google-h" className="text-xl">
+              Prefer Google?
+            </h2>
+            <p className="mt-2 text-[0.95rem] text-[var(--muted)]">
+              A review there helps neighbors find us when they search.
+            </p>
+            <a href={OWNER_FACTS.googleReviewsUrl} className="tap mt-1 font-semibold text-[var(--brand)] underline" rel="noreferrer">
+              Leave a review on Google
+            </a>
+          </aside>
+        ) : (
+          <OwnerNote fact="googleReviewsUrl" className="placeholder placeholder-sm self-start" />
         )}
       </div>
     </>
