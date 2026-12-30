@@ -17,7 +17,7 @@ export function PageIntro({
   return (
     <section className="tile-motif">
       <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
-        <h1 className="max-w-[20ch] text-[2.3rem] font-semibold sm:text-5xl">{title}</h1>
+        <h1 className="max-w-[24ch] text-[2.3rem] font-semibold sm:text-5xl">{title}</h1>
         {lead ? <p className="lead mt-4">{lead}</p> : null}
         {children}
       </div>
