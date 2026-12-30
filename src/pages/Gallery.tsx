@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BeforeAfter, fitFrame } from '../components/motion/BeforeAfter';
 import { JobCard } from '../components/gallery/JobCard';
@@ -33,6 +33,26 @@ function viewTransition(): ViewTransitionDoc['startViewTransition'] | null {
   return doc.startViewTransition.bind(doc);
 }
 
+/**
+ * Keep the filter and the open job in the address (?type=sink, ?job=<id>) so
+ * either can be linked to or texted. history.replaceState, not the router:
+ * a router "replace" would count as a navigation, and the layout scrolls to
+ * the top on those. The router's own history state is kept as it is.
+ */
+function setUrl(change: { type?: string | null; job?: string | null }) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(change)) {
+    if (value === undefined) continue;
+    if (value === null || value === 'all') url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
+}
+
+function jobLink(id: string) {
+  return `${window.location.origin}/gallery?job=${encodeURIComponent(id)}`;
+}
+
 function onScreen(el: Element | null | undefined) {
   if (!el) return false;
   const r = el.getBoundingClientRect();
@@ -56,7 +76,10 @@ export function Gallery() {
   const [filter, setFilter] = useState<Filter>('all');
   const [filtered, setFiltered] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const urlApplied = useRef(false);
+  const openFromUrl = useRef(false);
   const mediaRefs = useRef(new Map<string, HTMLDivElement>());
   const openerRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -68,8 +91,59 @@ export function Gallery() {
   const openIndex = openId ? shown.findIndex((j) => j.id === openId) : -1;
   const current: GalleryItem | null = openIndex >= 0 ? shown[openIndex] : null;
 
+  // On arrival, apply ?type= and ?job= (after hydration, so the prerendered
+  // HTML still matches). A job newer than the build may only exist in the live
+  // rows, so this tries again when they arrive.
+  useEffect(() => {
+    if (urlApplied.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const type = params.get('type');
+    const jobId = params.get('job');
+    if (type && items.some((j) => j.category === type)) setFilter(type as Filter);
+    if (jobId) {
+      const job = items.find((j) => j.id === jobId);
+      if (!job) return;
+      if (type && job.category !== type) setFilter('all');
+      openFromUrl.current = true;
+      setOpenId(job.id);
+    }
+    urlApplied.current = true;
+  }, [items]);
+
+  // A job opened from a link: show it once its card and the dialog's contents exist.
+  useEffect(() => {
+    if (!openFromUrl.current || !openId) return;
+    openFromUrl.current = false;
+    mediaRefs.current.get(openId)?.scrollIntoView({ block: 'center' });
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.removeAttribute('data-vt');
+      dialog.showModal();
+    }
+  }, [openId]);
+
+  async function share(job: GalleryItem) {
+    const url = jobLink(job.id);
+    const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
+    if (typeof nav.share === 'function') {
+      try {
+        await nav.share({ title: job.title, url });
+        return;
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') return; // closed the share sheet
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareNote('Link copied. Paste it into a text or an email.');
+    } catch {
+      setShareNote(`Copy this link: ${url}`);
+    }
+  }
+
   function applyFilter(next: Filter) {
     if (next === filter) return;
+    setUrl({ type: next });
     const vt = viewTransition();
     if (!vt) {
       setFiltered(true);
@@ -104,6 +178,8 @@ export function Gallery() {
   function open(job: GalleryItem) {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    setUrl({ job: job.id });
+    setShareNote('');
     const show = () => {
       flushSync(() => setOpenId(job.id));
       if (!dialog.open) dialog.showModal();
@@ -130,6 +206,7 @@ export function Gallery() {
     const dialog = dialogRef.current;
     if (!dialog || !dialog.open) return;
     const id = openId;
+    setUrl({ job: null });
     const opener = id ? openerRefs.current.get(id) : undefined;
     const finish = () => {
       dialog.close();
@@ -154,6 +231,8 @@ export function Gallery() {
   function step(dir: 1 | -1) {
     if (openIndex < 0 || shown.length < 2) return;
     const next = shown[(openIndex + dir + shown.length) % shown.length];
+    setUrl({ job: next.id });
+    setShareNote('');
     setOpenId(next.id);
   }
 
@@ -292,6 +371,14 @@ export function Gallery() {
                   </button>
                 </div>
               ) : null}
+              <div className="mt-1">
+                <button type="button" className="tap font-semibold text-[var(--brand)] underline" onClick={() => share(current)}>
+                  Send someone this job
+                </button>
+                <p className="text-sm text-[var(--muted)]" aria-live="polite">
+                  {shareNote}
+                </p>
+              </div>
             </div>
           </div>
         ) : null}

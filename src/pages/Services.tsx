@@ -3,11 +3,30 @@ import { ProcessSteps } from '../components/motion/ProcessSteps';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
 import { services } from '../data/services';
+import { useGalleryItems } from '../hooks/useGalleryItems';
 import { imgAttrs } from '../lib/images';
+import type { GalleryCategory } from '../types';
 
 const MATERIALS = ['Porcelain', 'Fiberglass', 'Acrylic', 'Cultured marble', 'Laminate', 'Tile'];
 
+/** Which gallery filter shows each service's own jobs, and what to call them. */
+const JOBS_FOR: Record<string, { category: GalleryCategory; noun: string }> = {
+  'bathtub-refinishing': { category: 'bathtub', noun: 'bathtub' },
+  'countertop-resurfacing': { category: 'countertop', noun: 'countertop' },
+  'sink-repair': { category: 'sink', noun: 'sink' },
+  'bathroom-surface-restoration': { category: 'bathroom', noun: 'tile and surround' },
+  'chip-crack-repair': { category: 'repair', noun: 'repair' },
+};
+
 export function Services() {
+  const { items } = useGalleryItems();
+  const jobsFor = (serviceId: string) => {
+    const j = JOBS_FOR[serviceId];
+    if (!j) return null;
+    const count = items.filter((i) => i.category === j.category).length;
+    return count > 0 ? { ...j, count } : null;
+  };
+
   return (
     <>
       <PageIntro
@@ -50,12 +69,25 @@ export function Services() {
                   <li key={p}>{p}</li>
                 ))}
               </ul>
-              <Link to={`/quote?service=${s.id}`} className="arrow-link tap mt-5 font-semibold underline">
-                Ask about {s.title.toLowerCase()}{'\u00a0'}
-                <span className="arr" aria-hidden="true">
-                  →
-                </span>
-              </Link>
+              <div className="mt-5 grid justify-items-start">
+                <Link to={`/quote?service=${s.id}`} className="arrow-link tap font-semibold underline">
+                  Ask about {s.title.toLowerCase()}{'\u00a0'}
+                  <span className="arr" aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+                {(() => {
+                  const jobs = jobsFor(s.id);
+                  return jobs ? (
+                    <Link to={`/gallery?type=${jobs.category}`} className="arrow-link tap text-[var(--muted)] underline">
+                      See our {jobs.count} {jobs.noun} {jobs.count === 1 ? 'job' : 'jobs'}{'\u00a0'}
+                      <span className="arr" aria-hidden="true">
+                        →
+                      </span>
+                    </Link>
+                  ) : null;
+                })()}
+              </div>
             </div>
             {s.photo ? (
               <div className="photo-stack">

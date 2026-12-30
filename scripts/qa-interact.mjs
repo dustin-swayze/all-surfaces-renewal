@@ -147,6 +147,80 @@ const focused = (page) =>
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- gallery links (?type=, ?job=)
+const param = (page, key) => new URL(page.url()).searchParams.get(key);
+const pressedChip = async (page) => ((await page.locator('button.chip[aria-pressed="true"]').textContent()) || '').trim();
+let farJob = '';
+{
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await page.goto(`${BASE}/gallery?type=sink`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  check('gallery link: ?type=sink opens on the Sinks filter', /Sinks/.test(await pressedChip(page)), await pressedChip(page));
+  await page.evaluate(() => window.scrollTo(0, 250));
+  await page.locator('button.chip', { hasText: 'Countertops' }).click();
+  await page.waitForTimeout(600);
+  check('gallery link: a chip puts its filter in the address', param(page, 'type') === 'countertop', page.url());
+  check('gallery link: and the page does not jump to the top', (await page.evaluate(() => window.scrollY)) > 100, `scrollY ${await page.evaluate(() => window.scrollY)}`);
+  await page.locator('button.chip').first().click();
+  await page.waitForTimeout(600);
+  check('gallery link: "All" takes the filter out of the address', param(page, 'type') === null, page.url());
+  const ids = await page.locator('.job').evaluateAll((els) => els.map((e) => e.getAttribute('data-job')));
+  farJob = ids[ids.length - 2] || ids[0];
+  await page.locator('.job-open').first().click();
+  await page.waitForSelector('dialog[open]', { timeout: 5000 });
+  await page.waitForTimeout(500);
+  check('gallery link: an open job is in the address', param(page, 'job') === ids[0], `${param(page, 'job')}`);
+  await page.locator('dialog[open] button', { hasText: 'Next' }).click();
+  await page.waitForTimeout(400);
+  check('gallery link: Next changes it', param(page, 'job') === ids[1], `${param(page, 'job')}`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  check('gallery link: closing takes the job out of the address', param(page, 'job') === null && (await page.locator('dialog[open]').count()) === 0, page.url());
+  check('no script errors (gallery links)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+{
+  // A link straight to one job, on a phone, with no share sheet (so the link is copied).
+  const { ctx, page, errors } = await newPage();
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'share', { value: undefined, configurable: true }));
+  await page.goto(`${BASE}/gallery?job=${farJob}`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('dialog[open]', { timeout: 5000 }).catch(() => null);
+  const label = (await page.locator(`.job[data-job="${farJob}"] .job-open`).getAttribute('aria-label').catch(() => '')) || '';
+  const lbTitle = ((await page.locator('dialog[open] #lb-title').textContent().catch(() => '')) || '').trim();
+  check('gallery link: ?job= opens that job', lbTitle !== '' && label.endsWith(`: ${lbTitle}`), `${farJob}: ${lbTitle}`);
+  await axe(page, 'gallery opened from a job link');
+  await page.locator('dialog[open] button', { hasText: 'Send someone this job' }).click();
+  await page.waitForTimeout(400);
+  const note = ((await page.locator('dialog[open] [aria-live]').textContent()) || '').trim();
+  const clip = await page.evaluate(() => navigator.clipboard.readText()).catch((e) => `(clipboard: ${e.message})`);
+  check('share: with no share sheet, the job link is copied', /Link copied/.test(note) && clip === `${BASE}/gallery?job=${farJob}`, `${note} | ${clip}`);
+  await page.locator('dialog[open] button', { hasText: 'Close' }).click();
+  await page.waitForTimeout(600);
+  const opener = page.locator(`.job[data-job="${farJob}"] .job-open`);
+  check('gallery link: on close, focus goes to that job', (await opener.evaluate((el) => el === document.activeElement)) === true, await focused(page));
+  check('gallery link: and that job is on screen', await opener.evaluate((el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }));
+  check('no script errors (gallery job link)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+{
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/services`, { waitUntil: 'networkidle' });
+  const link = page.locator('a[href="/gallery?type=bathtub"]');
+  const text = ((await link.first().textContent().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+  const n = Number((text.match(/See our (\d+) bathtub jobs/) || [])[1] || 0);
+  check('services: a service links to its own jobs, with the count', (await link.count()) === 1 && n > 0, text);
+  check('services: no link where the gallery has no jobs', (await page.locator('a[href="/gallery?type=repair"]').count()) === 0);
+  await link.click();
+  await page.waitForURL(/\/gallery\?type=bathtub/);
+  await page.waitForSelector('button.chip[aria-pressed="true"]', { timeout: 5000 });
+  await page.waitForTimeout(500);
+  check('services to gallery: the Bathtubs filter is on', /Bathtubs/.test(await pressedChip(page)), await pressedChip(page));
+  check('services to gallery: and it shows that many jobs', (await page.locator('.job').count()) === n, `${await page.locator('.job').count()} vs ${n}`);
+  check('no script errors (services to gallery)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 // ---------------------------------------------------------------- reduced motion
 {
   const { ctx, page } = await newPage({ reducedMotion: 'reduce' });
@@ -202,7 +276,39 @@ const focused = (page) =>
   const done = (await page.locator('[role="status"]').first().textContent().catch(() => '')) || '';
   check('quote: the thank-you panel shows', /Thanks, Test/.test(done), done.trim().slice(0, 60));
   await axe(page, 'quote after sending');
+  await page.reload({ waitUntil: 'networkidle' });
+  check('quote: once sent, nothing typed is kept', (await page.inputValue('textarea[name="description"]')) === '');
   check('no script errors (quote)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- quote draft, kept for the tab
+{
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
+  const service = page.locator('select[name="service"]');
+  await service.selectOption((await service.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean)))[1]);
+  await page.fill('textarea[name="description"]', 'Test only: keep this draft.');
+  const kept = 'We kept what you typed earlier.';
+  await page.locator('main a[href="/before-you-book"]').first().click();
+  await page.waitForURL(/before-you-book/);
+  // Wait for the page itself: until its code arrives the quote form is still on screen.
+  await page.waitForSelector('h1:has-text("before you book")', { timeout: 10000 });
+  await page.goBack();
+  await page.waitForURL(/\/quote$/);
+  await page.waitForSelector(`text=${kept}`, { timeout: 5000 }).catch(() => null);
+  check('quote draft: the description survives a look at another page', (await page.inputValue('textarea[name="description"]')) === 'Test only: keep this draft.');
+  check('quote draft: so does the service', (await service.inputValue()) !== '');
+  check('quote draft: the form says it kept them', (await page.locator(`text=${kept}`).count()) === 1);
+  await axe(page, 'quote with a kept draft');
+  await page.reload({ waitUntil: 'networkidle' });
+  check('quote draft: kept through a reload (a phone dropping the tab)', (await page.inputValue('textarea[name="description"]')) === 'Test only: keep this draft.');
+  await page.locator('button', { hasText: 'Start over' }).click();
+  await page.waitForTimeout(200);
+  check('quote draft: Start over empties the form', (await page.inputValue('textarea[name="description"]')) === '' && (await page.locator(`text=${kept}`).count()) === 0);
+  await page.reload({ waitUntil: 'networkidle' });
+  check('quote draft: nothing comes back after Start over', (await page.inputValue('textarea[name="description"]')) === '');
+  check('no script errors (quote draft)', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
 
@@ -276,42 +382,10 @@ if (process.env.PHOTOS) {
 // ---------------------------------------------------------------- review form (stub API)
 {
   const { ctx, page, errors } = await newPage();
-  await page.reload({ waitUntil: 'networkidle' });
-  check('quote: once sent, nothing typed is kept', (await page.inputValue('textarea[name="description"]')) === '');
   await page.goto(`${BASE}/leave-review`, { waitUntil: 'networkidle' });
   const submit = page.locator('form button[type="submit"]');
   await submit.click();
   await page.waitForTimeout(300);
-// ---------------------------------------------------------------- quote draft, kept for the tab
-{
-  const { ctx, page, errors } = await newPage();
-  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
-  const service = page.locator('select[name="service"]');
-  await service.selectOption((await service.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean)))[1]);
-  await page.fill('textarea[name="description"]', 'Test only: keep this draft.');
-  const kept = 'We kept what you typed earlier.';
-  await page.locator('main a[href="/before-you-book"]').first().click();
-  await page.waitForURL(/before-you-book/);
-  // Wait for the page itself: until its code arrives the quote form is still on screen.
-  await page.waitForSelector('h1:has-text("before you book")', { timeout: 10000 });
-  await page.goBack();
-  await page.waitForURL(/\/quote$/);
-  await page.waitForSelector(`text=${kept}`, { timeout: 5000 }).catch(() => null);
-  check('quote draft: the description survives a look at another page', (await page.inputValue('textarea[name="description"]')) === 'Test only: keep this draft.');
-  check('quote draft: so does the service', (await service.inputValue()) !== '');
-  check('quote draft: the form says it kept them', (await page.locator(`text=${kept}`).count()) === 1);
-  await axe(page, 'quote with a kept draft');
-  await page.reload({ waitUntil: 'networkidle' });
-  check('quote draft: kept through a reload (a phone dropping the tab)', (await page.inputValue('textarea[name="description"]')) === 'Test only: keep this draft.');
-  await page.locator('button', { hasText: 'Start over' }).click();
-  await page.waitForTimeout(200);
-  check('quote draft: Start over empties the form', (await page.inputValue('textarea[name="description"]')) === '' && (await page.locator(`text=${kept}`).count()) === 0);
-  await page.reload({ waitUntil: 'networkidle' });
-  check('quote draft: nothing comes back after Start over', (await page.inputValue('textarea[name="description"]')) === '');
-  check('no script errors (quote draft)', errors.length === 0, errors.join(' | '));
-  await ctx.close();
-}
-
   check('review: empty form shows an error summary', await page.locator('[role="alert"]').count() > 0);
   await axe(page, 'review form with errors');
   await page.fill('input[name="customer_name"]', 'Test Person');
