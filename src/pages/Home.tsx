@@ -100,7 +100,7 @@ export function Home() {
               </span>
             </Link>
           </div>
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-8 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((s) => (
               <li key={s.id}>
                 <div className="svc-card">

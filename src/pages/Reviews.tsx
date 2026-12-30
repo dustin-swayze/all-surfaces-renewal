@@ -27,7 +27,7 @@ export function Reviews() {
 
       <section aria-label="Customer reviews" className="mx-auto max-w-6xl px-5 pb-16">
         {reviews.length > 0 ? (
-          <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-x-10 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
             {reviews.map((r) => (
               <li key={r.id}>
                 <ReviewCard review={r} />
