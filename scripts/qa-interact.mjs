@@ -205,14 +205,23 @@ const focused = (page) =>
 // ---------------------------------------------------------------- quote photos (stub API)
 // Only when the build shows the photo field (VITE_QUOTE_PHOTOS=on). PHOTOS is a
 // comma list of local JPEG paths; the first should be a full-size phone photo.
+// PHOTOS_EXPECT says what the stub's photos endpoint will do: "sent" (default,
+// STUB_PHOTOS unset) or "not-sent" (STUB_PHOTOS=fail or slow).
 if (process.env.PHOTOS) {
   const files = process.env.PHOTOS.split(',');
+  const expect = process.env.PHOTOS_EXPECT || 'sent';
   const { ctx, page, errors } = await newPage();
   await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
   const input = page.locator('input[type="file"]');
   if ((await input.count()) === 0) {
     check('quote photos: the field is on in this build', false, 'build with VITE_QUOTE_PHOTOS=on');
   } else {
+    // An iPhone HEIC picked in Chrome can't be decoded: it must say so plainly, not vanish.
+    const heic = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic'), Buffer.alloc(64)]);
+    await input.setInputFiles({ name: 'IMG_0412.HEIC', mimeType: 'image/heic', buffer: heic });
+    await page.waitForFunction(() => /HEIC/.test(document.querySelector('[id$="photos-note"]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    const heicNote = (await page.locator('[id$="photos-note"]').textContent()) || '';
+    check('quote photos: a HEIC photo gets a plain message', /HEIC format/.test(heicNote) && (await page.locator('.photo-list img').count()) === 0, heicNote.trim().slice(0, 90));
     await input.setInputFiles(files);
     await page.waitForFunction((n) => document.querySelectorAll('.photo-list img').length === n, files.length, { timeout: 15000 }).catch(() => {});
     const shown = await page.locator('.photo-list img').count();
@@ -245,12 +254,16 @@ if (process.env.PHOTOS) {
     const bytes = sent.photos.map((p) => Math.round(p.data.length * 0.75));
     check('quote photos: the request carries the photos', sent.photos.length === files.length - 1, `${sent.photos.length} photos, ${bytes.map((b) => Math.round(b / 1024) + ' KB').join(', ')}`);
     check('quote photos: every photo was shrunk under 650 KB', bytes.every((b) => b <= 650_000));
-    check('quote photos: the whole request is under 4.5 MB', raw.length < 4_500_000, `${Math.round(raw.length / 1024)} KB`);
+    check('quote photos: the whole request is under 4 MB', raw.length < 4_000_000, `${Math.round(raw.length / 1024)} KB`);
     const json = res ? await res.json() : null;
-    check('quote photos: the server reports the photos sent', json?.photos === 'sent', JSON.stringify(json));
+    check(`quote photos: the server reports the photos ${expect}`, json?.photos === expect, JSON.stringify(json));
     await page.waitForSelector('[role="status"]', { timeout: 5000 }).catch(() => null);
     const done = (await page.locator('[role="status"]').first().textContent().catch(() => '')) || '';
-    check('quote photos: the thank-you mentions the photos', /photos came with it/.test(done), done.trim().slice(0, 80));
+    check(
+      'quote photos: the thank-you says honestly what happened to the photos',
+      expect === 'sent' ? /photos came with it/.test(done) : /photos didn.t come through/.test(done),
+      done.trim().slice(0, 120),
+    );
   }
   check('no script errors (quote photos)', errors.length === 0, errors.join(' | '));
   await ctx.close();

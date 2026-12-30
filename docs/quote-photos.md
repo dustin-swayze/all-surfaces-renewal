@@ -1,39 +1,65 @@
 # Photos on the quote form
 
-Customers can add up to 4 photos to a quote request. The browser shrinks each one to a JPEG
-of at most 1600 px and about 650 KB before sending (`src/lib/shrinkPhoto.ts`), so a request
-with four photos stays under 4.2 MB, below Vercel's 4.5 MB limit for a function request.
-Redrawing the photo also strips its EXIF data, including any GPS position.
+Customers can add up to 4 photos to a quote request. The photo field is **off by default**,
+and with it off nothing about the form changes.
 
-## Two switches
+## How it works
 
-| Where | Name | Values | Effect |
-|---|---|---|---|
-| Build (Vercel env) | `VITE_QUOTE_PHOTOS` | `on`, `off`, unset | Shows the photo field. Unset means on in Vercel preview builds and off in production. |
-| Function (Vercel env) | `QUOTE_PHOTOS_DELIVERY` | `formspree`, `ingest`, unset | Where photos go (below). |
+1. The browser shrinks each photo to a JPEG (long edge 1600 px, about 650 KB, up to 4), so
+   the whole request stays under 4 MB. Redrawing the photo also strips its EXIF data,
+   including any GPS position.
+2. The server checks them (`api/_lib/photos.ts`): JPEG only, at most 4, 1 MB each, 2.9 MB in
+   total. Anything else is left out and counted; it never blocks the request.
+3. The server posts the photos **first** to the portfolio photos endpoint, and waits at most
+   5 seconds.
+4. Then it sends the lead and the owner's email, each with one photo line:
+   - `Photos (3): https://www.dswayze.dev/lead-photos/<token>` (a private page with the
+     photos), plus `(1 more couldn't be saved)` if some were left out, or
+   - `The customer attached 3 photos but they couldn't be saved. Ask them to text them.`
 
-Turn on delivery first, then the field. With the field on and delivery unset, the request
-still arrives, the owner's email says photos were attached but not delivered, and the
-customer is told the photos didn't come through.
+A photo problem never loses a lead, and never delays it by more than those 5 seconds. The
+photos are not inside the lead itself: the lead endpoint refuses bodies over 64 KB. The
+server's reply tells the form `none`, `sent`, `partial` or `not-sent`, so the customer is
+told honestly.
 
-## Delivery
+## The photos endpoint
 
-- **`formspree`**: the photos are attached to the owner's Formspree email. Formspree only
-  accepts files on its paid plans, so the existing form needs a plan with file uploads. The
-  handler then sends `multipart/form-data` instead of JSON.
-- **`ingest`**: the photos are added to the lead sent to the dswayze.dev lead ingest as
-  `photos: [{ filename, contentType: "image/jpeg", data: <base64> }]`. That endpoint has to
-  accept bodies of about 4 MB and store the photos before this is switched on.
+```
+POST https://www.dswayze.dev/api/leads/photos?source=allsurfacefix.com
+Authorization: Bearer <INGEST_API_KEY>      (header only, never in the URL)
+Content-Type: application/json
 
-Checks on the server (`api/_lib/photos.ts`): at most 4 photos, JPEG only, 1 MB each, 3 MB in
-total. Anything else is dropped and counted in the email; it never blocks the request.
+{ "customer": "<name>",
+  "photos": [ { "name": "photo-1.jpg", "type": "image/jpeg", "data": "<base64>" } ] }
+```
 
-## Local test
+It accepts up to 5 photos (this site sends at most 4) and a body under 4,000,000 bytes.
+
+- `200`: `{ "success": true, "saved": 3, "url": "https://www.dswayze.dev/lead-photos/<token>" }`
+- Anything else: `{ "error": "...", "code": "..." }`
+
+The server only trusts a link that is `https`, on `www.dswayze.dev`, under `/lead-photos/`.
+
+## Fallback: Formspree attachments
+
+Set `QUOTE_PHOTOS_DELIVERY=formspree` to skip the photos endpoint and attach the photos to
+the owner's Formspree email instead. Formspree only accepts files on its paid plans, so the
+form needs a plan with file uploads. It is off by default (leave the variable unset).
+
+## To switch it on
+
+1. Merge the portfolio branch that adds `/api/leads/photos`.
+2. Then set `VITE_QUOTE_PHOTOS=on` for this site's build and redeploy.
+
+`INGEST_API_KEY` is the same key the lead ingest already uses.
+
+## Local testing
 
 ```sh
 VITE_QUOTE_PHOTOS=on npm run build
-QUOTE_PHOTOS_DELIVERY=formspree node scripts/serve-dist.mjs --api=stub
+node scripts/serve-dist.mjs --api=stub
 ```
 
-The stub API sends nothing anywhere: it prints what it would have sent, including the photo
-count and size.
+The stub sends nothing anywhere: it prints what it would have sent. To see the other
+outcomes, start it with `STUB_PHOTOS=fail` (the endpoint errors) or `STUB_PHOTOS=slow` (it
+is too slow and the 5-second timeout applies).

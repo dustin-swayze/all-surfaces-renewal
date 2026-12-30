@@ -69,7 +69,7 @@ export function QuoteForm() {
   const [done, setDone] = useState({ first: '', phrase: '' });
   const [run, setRun] = useState(0);
   const [photos, setPhotos] = useState<ShrunkPhoto[]>([]);
-  const [photoResult, setPhotoResult] = useState<'none' | 'sent' | 'not-sent'>('none');
+  const [photoResult, setPhotoResult] = useState<'none' | 'sent' | 'partial' | 'not-sent'>('none');
   const photoWork = useRef<Promise<unknown>[]>([]);
 
   const formRef = useRef<HTMLFormElement>(null);
@@ -173,22 +173,30 @@ export function QuoteForm() {
       const photoData = await Promise.all(
         photos.map(async (p, i) => ({ name: `photo-${i + 1}.jpg`, type: 'image/jpeg', data: await blobToBase64(p.blob) })),
       );
-      const response = await fetch('/api/submit-quote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          phone: val(fd, 'phone'),
-          email: val(fd, 'email') || '',
-          serviceType: serviceTitle(val(fd, 'service')),
-          location: val(fd, 'city'),
-          description: val(fd, 'description'),
-          preferredContactMethod: method,
-          _gotcha: honeypot,
-          _elapsed: Date.now() - startedAt.current,
-          ...(photoData.length > 0 ? { photos: photoData } : {}),
-        }),
-      });
+      const lead = {
+        name,
+        phone: val(fd, 'phone'),
+        email: val(fd, 'email') || '',
+        serviceType: serviceTitle(val(fd, 'service')),
+        location: val(fd, 'city'),
+        description: val(fd, 'description'),
+        preferredContactMethod: method,
+        _gotcha: honeypot,
+        _elapsed: Date.now() - startedAt.current,
+      };
+      const post = (body: object) =>
+        fetch('/api/submit-quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      let response = await post(photoData.length > 0 ? { ...lead, photos: photoData } : lead);
+      let photosDropped = false;
+      // Too large with the photos: send the request without them rather than lose it.
+      if (response.status === 413 && photoData.length > 0) {
+        response = await post(lead);
+        photosDropped = true;
+      }
       if (!response.ok) {
         const data = await response.json().catch(() => null);
         setStatus('idle');
@@ -200,7 +208,16 @@ export function QuoteForm() {
         return;
       }
       const data = await response.json().catch(() => null);
-      setPhotoResult(photoData.length === 0 ? 'none' : data?.photos === 'not-sent' ? 'not-sent' : 'sent');
+      // Only what the server confirms counts as arrived.
+      setPhotoResult(
+        photoData.length === 0
+          ? 'none'
+          : photosDropped
+            ? 'not-sent'
+            : data?.photos === 'sent' || data?.photos === 'partial'
+              ? data.photos
+              : 'not-sent',
+      );
       finish();
     } catch {
       setStatus('idle');
@@ -267,6 +284,9 @@ export function QuoteForm() {
         <h2 className="mt-3 text-2xl font-semibold">Thanks, {done.first}. Your request is on its way.</h2>
         <p className="mt-2">We&rsquo;ll get back to you by {done.phrase} within one business day.</p>
         {photoResult === 'sent' ? <p className="mt-2">Your photos came with it, so we can look at the surface first.</p> : null}
+        {photoResult === 'partial' ? (
+          <p className="mt-2">Some of your photos didn&rsquo;t come through on our side, so we may ask you to send those another way.</p>
+        ) : null}
         {photoResult === 'not-sent' ? (
           <p className="mt-2">Your photos didn&rsquo;t come through on our side, so we may ask you to send them another way.</p>
         ) : null}

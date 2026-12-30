@@ -7,6 +7,11 @@ import { PHOTO_LIMIT, shrinkPhoto, type ShrunkPhoto } from '../../lib/shrinkPhot
  * (see lib/shrinkPhoto) as soon as they are picked; the form sends them as
  * JPEG data with the request.
  */
+/** An iPhone HEIC/HEIF photo, by type or by name (Windows often gives HEIC files no type). */
+function isHeic(f: File) {
+  return /^image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
+}
+
 export function PhotoPicker({
   id,
   photos,
@@ -45,12 +50,18 @@ export function PhotoPicker({
     setNote(take.length === 1 ? 'Getting your photo ready…' : `Getting ${take.length} photos ready…`);
     const job = Promise.allSettled(take.map((f) => shrinkPhoto(f))).then((results) => {
       const ok = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-      const bad = results.length - ok.length;
+      const failed = take.filter((_, i) => results[i].status === 'rejected');
+      const heic = failed.filter(isHeic).length;
+      const bad = failed.length - heic;
       const next = [...latest.current, ...ok].slice(0, PHOTO_LIMIT);
       latest.current = next;
       onChange(next);
       setWorking((n) => n - take.length);
       const parts = [`${next.length} of ${PHOTO_LIMIT} photos added.`];
+      if (heic > 0)
+        parts.push(
+          `${heic === 1 ? 'One photo is' : `${heic} photos are`} in the iPhone’s HEIC format, which this browser can’t open. Add a screenshot of ${heic === 1 ? 'it' : 'them'} instead, or send from Safari on the iPhone.`,
+        );
       if (bad === 1) parts.push('One file could not be opened as a photo. A JPEG or a screenshot works.');
       if (bad > 1) parts.push(`${bad} files could not be opened as photos. JPEGs or screenshots work.`);
       if (skipped > 0) parts.push(`Only ${PHOTO_LIMIT} fit, so ${skipped} ${skipped === 1 ? 'was' : 'were'} left out.`);
@@ -92,7 +103,7 @@ export function PhotoPicker({
           <input
             ref={input}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             className="sr-only"
             onChange={onFiles}

@@ -10,7 +10,14 @@ import {
   phone as phoneField,
   text,
 } from "./_lib/guard.js";
-import { QUOTE_MAX_BODY_BYTES, parsePhotos, photoNote } from "./_lib/photos.js";
+import {
+  QUOTE_MAX_BODY_BYTES,
+  emailPhotoLine,
+  parsePhotos,
+  photoLine,
+  photoStatus,
+  savePhotos,
+} from "./_lib/photos.js";
 
 /**
  * POST /api/submit-quote
@@ -22,18 +29,21 @@ import { QUOTE_MAX_BODY_BYTES, parsePhotos, photoNote } from "./_lib/photos.js";
  * 1. Method / content-type / size / Origin / best-effort rate-limit checks
  * 2. Honeypot + fill-time check (drops bot submissions silently)
  * 3. Validates every field (type, length, allowed values, no control chars)
- * 4. POSTs to the portfolio ingest endpoint → saves lead to Supabase
- * 5. Forwards to Formspree → sends email notification to owner
- *    (the recipient is fixed in the Formspree form settings, never taken
- *    from user input)
+ * 4. Saves any photos to the dswayze.dev photos endpoint (5 s timeout)
+ * 5. In parallel:
+ *    - POSTs to the portfolio ingest endpoint → saves lead to Supabase
+ *    - Forwards to Formspree → sends email notification to owner
+ *      (the recipient is fixed in the Formspree form settings, never taken
+ *      from user input)
  *
- * Photos (optional, up to 4 JPEGs the browser has already shrunk) go where
- * QUOTE_PHOTOS_DELIVERY says (see docs/quote-photos.md):
- *   "formspree": attached to the Formspree email (needs a Formspree plan with
- *                file uploads; the request becomes multipart/form-data)
- *   "ingest":    added to the lead sent to the dswayze.dev ingest endpoint
- *   unset:       not sent anywhere; the email and lead say photos were
- *                attached, and the response tells the form they didn't arrive
+ * Photos are optional (up to 4 JPEGs the browser has already shrunk) and never
+ * go inside the lead. QUOTE_PHOTOS_DELIVERY picks the mode (see
+ * docs/quote-photos.md):
+ *   unset (default): step 4, then the lead and email carry one line with a link
+ *                    to the photo page, or saying the photos couldn't be saved
+ *   "formspree":     no step 4; the photos are attached to the Formspree email
+ *                    (needs a Formspree plan with file uploads; the request
+ *                    becomes multipart/form-data)
  */
 
 const CONTACT_METHODS = ["phone", "text", "email"] as const;
@@ -92,16 +102,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // ── Photos ────────────────────────────────────────────────────────────────
   const { photos, dropped } = parsePhotos(body.photos);
-  const delivery = process.env.QUOTE_PHOTOS_DELIVERY;
-  const photosTo = photos.length > 0 && (delivery === "formspree" || delivery === "ingest") ? delivery : null;
-  const note = photoNote(photos.length, dropped, photosTo !== null);
-  let photosDelivered = false;
+  const attached = photos.length + dropped;
+  const viaFormspree = process.env.QUOTE_PHOTOS_DELIVERY === "formspree";
+  const ingestKey = process.env.INGEST_API_KEY;
+  const formspreeEndpoint = process.env.FORMSPREE_ENDPOINT;
+  const emailFiles = viaFormspree && formspreeEndpoint ? photos : [];
+  let savedPhotos = 0;
+  let note: string | null;
+
+  if (emailFiles.length > 0) {
+    note = emailPhotoLine(attached, emailFiles.length);
+  } else {
+    let result: { saved: number; url: string | null } = { saved: 0, url: null };
+    // Saved before the lead is sent, so the lead and email can link to them.
+    if (!viaFormspree && photos.length > 0) {
+      if (!ingestKey) {
+        console.error("[submit-quote] INGEST_API_KEY is not set — photos not saved");
+      } else {
+        const outcome = await savePhotos({ customer: name, photos, key: ingestKey });
+        if (outcome.error) console.error("[submit-quote] photos not saved:", outcome.error);
+        result = outcome;
+      }
+    }
+    savedPhotos = result.saved;
+    note = photoLine(attached, result);
+  }
 
   const errors: string[] = [];
   const tasks: Promise<void>[] = [];
 
   // ── 1. Send to portfolio lead ingest endpoint ─────────────────────────────
-  const ingestKey = process.env.INGEST_API_KEY;
   if (!ingestKey) {
     console.error("[submit-quote] INGEST_API_KEY is not set");
   } else {
@@ -130,20 +160,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ]
                   .filter(Boolean)
                   .join("\n"),
-                ...(photosTo === "ingest"
-                  ? {
-                      photos: photos.map((ph) => ({
-                        filename: ph.filename,
-                        contentType: ph.contentType,
-                        data: ph.base64,
-                      })),
-                    }
-                  : {}),
               }),
             }
           );
           if (!ingestRes.ok) errors.push(`ingest status ${ingestRes.status}`);
-          else if (photosTo === "ingest") photosDelivered = true;
         } catch (err) {
           errors.push(`ingest ${describeError(err)}`);
         }
@@ -152,7 +172,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // ── 2. Forward to Formspree for email notification ────────────────────────
-  const formspreeEndpoint = process.env.FORMSPREE_ENDPOINT;
   if (!formspreeEndpoint) {
     console.warn("[submit-quote] FORMSPREE_ENDPOINT is not set — skipping email");
   } else {
@@ -175,12 +194,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (note) payload.photos = note;
 
           let formspreeRes: Response;
-          if (photosTo === "formspree") {
+          if (emailFiles.length > 0) {
             // File uploads only work as multipart/form-data. fetch sets the
             // boundary itself, so no Content-Type header here.
             const form = new FormData();
             for (const [k, v] of Object.entries(payload)) form.append(k, v);
-            photos.forEach((ph, i) =>
+            emailFiles.forEach((ph, i) =>
               form.append(`photo${i + 1}`, new Blob([ph.bytes], { type: ph.contentType }), ph.filename)
             );
             formspreeRes = await fetchWithTimeout(formspreeEndpoint, {
@@ -196,7 +215,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             });
           }
           if (!formspreeRes.ok) errors.push(`formspree status ${formspreeRes.status}`);
-          else if (photosTo === "formspree") photosDelivered = true;
+          else if (emailFiles.length > 0) savedPhotos = emailFiles.length;
         } catch (err) {
           errors.push(`formspree ${describeError(err)}`);
         }
@@ -215,6 +234,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // form say honestly whether the photos made it.
   return res.status(200).json({
     success: true,
-    photos: photos.length === 0 ? "none" : photosDelivered ? "sent" : "not-sent",
+    photos: photoStatus(attached, savedPhotos),
   });
 }

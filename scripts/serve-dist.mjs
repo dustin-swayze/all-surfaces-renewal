@@ -151,6 +151,30 @@ async function loadHandlers() {
       what = `multipart: ${[...init.body.keys()].join(', ')} (${files.length} files, ${kb} KB)`;
     }
     console.log(`[api stub] would ${init.method || 'GET'} ${u.origin}${u.pathname} with`, what);
+    if (u.pathname === '/api/leads/photos') {
+      const bearerOk = new Headers(init.headers).get('authorization') === 'Bearer local-stub-key';
+      const keyInQuery = u.searchParams.has('key') || u.search.includes('local-stub-key');
+      console.log(`[api stub] photos: Bearer header ${bearerOk ? 'ok' : 'MISSING OR WRONG'}, key in query string: ${keyInQuery ? 'yes' : 'no'}`);
+      if (keyInQuery) console.warn('[api stub] WARNING: THE KEY IS IN THE PHOTOS URL. It must only be sent in the Authorization header.');
+      const mode = process.env.STUB_PHOTOS || 'ok';
+      const reply = (status, data) =>
+        new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+      if (mode === 'fail') return reply(500, { error: 'stub failure', code: 'stub' });
+      if (mode === 'slow') {
+        await new Promise((done, reject) => {
+          const abort = () => {
+            clearTimeout(timer);
+            console.log('[api stub] photos: request aborted by the handler');
+            reject(new DOMException('This operation was aborted', 'AbortError'));
+          };
+          const timer = setTimeout(done, 8000);
+          if (init.signal?.aborted) abort();
+          else init.signal?.addEventListener('abort', abort, { once: true });
+        });
+      }
+      const saved = JSON.parse(init.body).photos.length;
+      return reply(200, { success: true, saved, url: 'https://www.dswayze.dev/lead-photos/stub-token' });
+    }
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   handlers = {
