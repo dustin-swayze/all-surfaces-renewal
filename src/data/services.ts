@@ -52,7 +52,12 @@ export const services: Service[] = [
     short: 'Spot repairs on tubs, counters, sinks and appliances when the rest of the surface is sound.',
     long: "When damage doesn't need a full refinish, a spot repair restores how it works and how it looks, for less.",
     points: ['Lower cost than a full refinish', 'Color-matched to the surface around it'],
-    photo: { file: 'sink-02-after.jpg', alt: 'Sink with chips filled and the surface refinished' },
+    // The photo has "After" written across its middle, so only the bowl below it shows.
+    photo: {
+      file: 'sink-02-after.jpg',
+      alt: 'Close-up of a sink bowl after its chips were filled and the surface refinished',
+      cropLow: true,
+    },
   },
   {
     id: 'fiberglass-porcelain-repair',

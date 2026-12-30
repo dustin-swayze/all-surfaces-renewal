@@ -51,7 +51,7 @@ export function Services() {
                 ))}
               </ul>
               <Link to={`/quote?service=${s.id}`} className="arrow-link tap mt-5 font-semibold underline">
-                Ask about {s.title.toLowerCase()}{' '}
+                Ask about {s.title.toLowerCase()}{'\u00a0'}
                 <span className="arr" aria-hidden="true">
                   →
                 </span>
@@ -63,6 +63,7 @@ export function Services() {
                   <img
                     {...imgAttrs(`/images/gallery/${s.photo.file}`, '(min-width: 768px) 50vw, 100vw')}
                     alt={s.photo.alt}
+                    className={s.photo.cropLow ? 'crop-low' : undefined}
                     loading="lazy"
                     decoding="async"
                   />
@@ -101,7 +102,7 @@ export function Services() {
             ]}
           />
           <Link to="/before-you-book#peeling" className="arrow-link tap mt-8 font-semibold text-white underline">
-            Peeling, cure time and fumes, answered{' '}
+            Peeling, cure time and fumes, answered{'\u00a0'}
             <span className="arr" aria-hidden="true">
               →
             </span>

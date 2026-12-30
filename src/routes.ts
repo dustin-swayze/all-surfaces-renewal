@@ -54,7 +54,7 @@ export const ROUTES: RouteMeta[] = [
     path: '/gallery',
     file: 'gallery.html',
     image: 'gallery.jpg',
-    imageAlt: 'Before and after, our own jobs. Beside it, a worn tub and tile surround before and after refinishing in one color.',
+    imageAlt: 'Before and after, our own jobs. Beside it, a ceramic tile tub surround before and after refinishing.',
     title: `Before & After Gallery: Our Own Jobs | ${brand}`,
     description:
       'Real before-and-after photos of our own jobs: bathtubs, tile surrounds, countertops and sinks across the Tri-Cities. No stock images.',
@@ -71,7 +71,7 @@ export const ROUTES: RouteMeta[] = [
     path: '/service-area',
     file: 'service-area.html',
     image: 'service-area.jpg',
-    imageAlt: 'Serving the Tri-Cities and the surrounding areas. Beside it, a ceramic tile tub surround before and after refinishing.',
+    imageAlt: 'Serving the Tri-Cities and the surrounding areas. Beside it, a worn shower surround before and after restoring.',
     title: `Service Area: Johnson City, Kingsport & Bristol | ${brand}`,
     description: `We come to your home in Johnson City, Kingsport, Bristol and the surrounding areas. ${siteConfig.hours}.`,
   },

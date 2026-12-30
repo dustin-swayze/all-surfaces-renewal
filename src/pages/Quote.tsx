@@ -78,7 +78,7 @@ export function Quote() {
             <li>We agree on a price and a time, then do the work in your home.</li>
           </ol>
           <Link to="/before-you-book" className="arrow-link tap mt-6 font-semibold underline">
-            Cost, cure time and warranty: before you book{' '}
+            Cost, cure time and warranty: before you book{'\u00a0'}
             <span className="arr" aria-hidden="true">
               →
             </span>

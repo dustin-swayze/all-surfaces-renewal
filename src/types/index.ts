@@ -12,7 +12,12 @@ export interface Service {
   long: string;
   points: string[];
   /** A real after-photo of this kind of job, if there is one (a file in /images/gallery). */
-  photo?: { file: string; alt: string };
+  photo?: {
+    file: string;
+    alt: string;
+    /** Show only the lower part, close up: for a photo with words written across its middle. */
+    cropLow?: boolean;
+  };
 }
 
 export type GalleryCategory =

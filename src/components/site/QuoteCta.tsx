@@ -31,7 +31,7 @@ export function QuoteCta({
               to="/before-you-book"
               className={`arrow-link tap mt-3 font-semibold underline ${dark ? 'text-white' : 'text-[var(--brand)]'}`}
             >
-              Questions first? Cost, cure time and warranty{' '}
+              Questions first? Cost, cure time and warranty{'\u00a0'}
               <span className="arr" aria-hidden="true">
                 →
               </span>

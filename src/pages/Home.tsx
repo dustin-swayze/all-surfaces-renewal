@@ -13,7 +13,7 @@ import type { GalleryItem } from '../types';
 const hero = job('bathtub-01');
 
 /** The row of jobs under the hero, chosen for variety: a counter, a sink, a surround. */
-const CURATED = ['countertop-02', 'sink-01', 'bathroom-03'].map(job);
+const CURATED = ['countertop-02', 'sink-01', 'bathroom-01'].map(job);
 const ORIGINAL_PHOTOS = new Set(galleryItems.map((j) => j.afterImage));
 
 /**
@@ -70,7 +70,7 @@ export function Home() {
                 Call {siteConfig.phone}
               </a>
               <Link to="/quote" className="btn btn-ghost arrow-link text-[var(--brand)]">
-                Request a quote{' '}
+                Request a quote{'\u00a0'}
                 <span className="arr" aria-hidden="true">
                   →
                 </span>
@@ -99,7 +99,7 @@ export function Home() {
             </h2>
           </div>
           <Link to="/gallery" className="arrow-link tap font-semibold underline">
-            See all {items.length} projects{' '}
+            See all {items.length} projects{'\u00a0'}
             <span className="arr" aria-hidden="true">
               →
             </span>
@@ -121,7 +121,7 @@ export function Home() {
               </h2>
             </div>
             <Link to="/services" className="arrow-link tap font-semibold underline">
-              All services{' '}
+              All services{'\u00a0'}
               <span className="arr" aria-hidden="true">
                 →
               </span>
@@ -134,7 +134,7 @@ export function Home() {
                   <div>
                     <h3 className="text-xl">
                       <Link to={`/services#${s.id}`}>
-                        {s.title}{' '}
+                        {s.title}{'\u00a0'}
                         <span className="arr" aria-hidden="true">
                           →
                         </span>
@@ -164,7 +164,7 @@ export function Home() {
             </ul>
           </div>
           <Link to="/service-area" className="arrow-link tap font-semibold underline">
-            Where we work{' '}
+            Where we work{'\u00a0'}
             <span className="arr" aria-hidden="true">
               →
             </span>
@@ -182,14 +182,14 @@ export function Home() {
           </div>
           <div className="flex flex-wrap gap-x-6">
             <Link to="/reviews" className="arrow-link tap font-semibold underline">
-              All reviews{' '}
+              All reviews{'\u00a0'}
               <span className="arr" aria-hidden="true">
                 →
               </span>
             </Link>
             {siteConfig.googleReviewsUrl ? (
               <a href={siteConfig.googleReviewsUrl} className="arrow-link tap font-semibold underline" rel="noreferrer">
-                Our reviews on Google{' '}
+                Our reviews on Google{'\u00a0'}
                 <span className="arr" aria-hidden="true">
                   →
                 </span>
