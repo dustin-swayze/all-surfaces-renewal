@@ -9,7 +9,6 @@ import { siteConfig } from '../data/site';
 export function NotFound() {
   return (
     <PageIntro
-      tag="Page not found"
       title={
         <>
           This page <span className="hl">isn&apos;t here</span>

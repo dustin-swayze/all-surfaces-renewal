@@ -6,7 +6,6 @@ export function Quote() {
   return (
     <>
       <PageIntro
-        tag="Quote"
         title={
           <>
             Request a <span className="hl">quote</span>

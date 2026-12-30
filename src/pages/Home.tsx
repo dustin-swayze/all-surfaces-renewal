@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { BeforeAfter } from '../components/motion/BeforeAfter';
-import { ProcessSteps } from '../components/motion/ProcessSteps';
 import { JobCard } from '../components/gallery/JobCard';
 import { ReviewRail } from '../components/reviews/ReviewRail';
 import { QuoteCta } from '../components/site/QuoteCta';
@@ -68,8 +67,7 @@ export function Home() {
       <section aria-labelledby="work-h" className="mx-auto max-w-6xl px-5 py-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="tag">Before and after</p>
-            <h2 id="work-h" className="mt-3 text-3xl sm:text-4xl">
+            <h2 id="work-h" className="text-3xl sm:text-4xl">
               Our own jobs, photographed on site
             </h2>
           </div>
@@ -91,8 +89,7 @@ export function Home() {
         <div className="mx-auto max-w-6xl px-5 pb-24 pt-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="tag">Services</p>
-              <h2 id="svc-h" className="mt-3 text-3xl sm:text-4xl">
+              <h2 id="svc-h" className="text-3xl sm:text-4xl">
                 What we repair and refinish
               </h2>
             </div>
@@ -104,12 +101,9 @@ export function Home() {
             </Link>
           </div>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {services.map((s, i) => (
+            {services.map((s) => (
               <li key={s.id}>
                 <div className="svc-card">
-                  <span aria-hidden="true" className="num">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
                   <div>
                     <h3 className="text-xl">
                       <Link to={`/services#${s.id}`}>
@@ -151,43 +145,11 @@ export function Home() {
         </div>
       </section>
 
-      <section aria-labelledby="how-h" className="mx-auto max-w-6xl px-5 pb-8 pt-20">
-        <p className="tag">How it works</p>
-        <h2 id="how-h" className="mt-3 text-3xl sm:text-4xl">
-          Three steps, no demolition
-        </h2>
-        <ProcessSteps
-          className="mt-10"
-          steps={[
-            {
-              title: 'Tell us about the surface',
-              body: (
-                <>
-                  Call, or use the{' '}
-                  <Link to="/quote" className="underline">
-                    quote form
-                  </Link>
-                  : what it is, what&apos;s wrong with it and roughly how big.
-                </>
-              ),
-            },
-            {
-              title: 'We get back to you',
-              body: 'By phone, text or email, whichever you pick, to agree on a price and a time.',
-            },
-            {
-              title: 'Repaired and refinished in your home',
-              body: 'Chips and cracks are fixed first, then a durable new finish goes on over the surface you have.',
-            },
-          ]}
-        />
-      </section>
 
       <section aria-labelledby="rev-h" className="mx-auto max-w-6xl px-5 py-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="tag">Reviews</p>
-            <h2 id="rev-h" className="mt-3 text-3xl sm:text-4xl">
+            <h2 id="rev-h" className="text-3xl sm:text-4xl">
               What customers say
             </h2>
           </div>

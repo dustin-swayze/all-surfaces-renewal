@@ -7,13 +7,12 @@ export function ServiceArea() {
   return (
     <>
       <PageIntro
-        tag="Service area"
         title={
           <>
             Serving <span className="hl">the Tri-Cities</span> and the surrounding areas
           </>
         }
-        lead="We come to your home in Johnson City, Kingsport, Bristol and nearby towns. Not sure whether you're in range? Call and ask."
+        lead="We come to your home in Johnson City, Kingsport, Bristol and nearby towns. Not sure if we come out your way? Call and ask."
       />
 
       <section aria-labelledby="where-h" className="on-dark bg-[var(--brand)] text-white">

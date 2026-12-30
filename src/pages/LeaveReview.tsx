@@ -144,7 +144,6 @@ export function LeaveReview() {
   return (
     <>
       <PageIntro
-        tag="Reviews"
         title={
           <>
             Tell us <span className="hl">how we did</span>

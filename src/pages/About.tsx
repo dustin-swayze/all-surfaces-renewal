@@ -8,7 +8,6 @@ export function About() {
   return (
     <>
       <PageIntro
-        tag="About"
         title={
           <>
             A local refinishing trade, <span className="hl">{siteConfig.years} years</span> in

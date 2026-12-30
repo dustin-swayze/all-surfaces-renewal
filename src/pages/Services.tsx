@@ -11,7 +11,6 @@ export function Services() {
   return (
     <>
       <PageIntro
-        tag="Services"
         title={
           <>
             Repair and refinishing, <span className="hl">in your home</span>
@@ -87,8 +86,7 @@ export function Services() {
 
       <section aria-labelledby="how-h" className="on-dark bg-[var(--brand)] text-white">
         <div className="mx-auto max-w-6xl px-5 py-16">
-          <p className="tag">How a refinish works</p>
-          <h2 id="how-h" className="mt-3 text-3xl sm:text-4xl">
+          <h2 id="how-h" className="text-3xl sm:text-4xl">
             Repair first, then a new finish
           </h2>
           <ProcessSteps

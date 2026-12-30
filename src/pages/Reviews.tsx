@@ -17,7 +17,6 @@ export function Reviews() {
   return (
     <>
       <PageIntro
-        tag="Reviews"
         title={
           <>
             What customers <span className="hl">say</span>

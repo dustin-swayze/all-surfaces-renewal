@@ -160,7 +160,6 @@ export function Gallery() {
   return (
     <>
       <PageIntro
-        tag="Our work"
         title={
           <>
             Before and after, <span className="hl">our own jobs</span>
