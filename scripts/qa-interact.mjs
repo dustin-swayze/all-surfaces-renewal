@@ -35,6 +35,10 @@ async function newPage(opts = {}) {
 }
 async function axe(page, label) {
   if (!process.env.AXE) return;
+  // Let entrance fades finish: half-faded text would be reported as low contrast.
+  await page
+    .waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), null, { timeout: 3000 })
+    .catch(() => {});
   const v = await page.evaluate(async () =>
     (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((x) => `${x.id} x${x.nodes.length}`),
   );
@@ -272,10 +276,42 @@ if (process.env.PHOTOS) {
 // ---------------------------------------------------------------- review form (stub API)
 {
   const { ctx, page, errors } = await newPage();
+  await page.reload({ waitUntil: 'networkidle' });
+  check('quote: once sent, nothing typed is kept', (await page.inputValue('textarea[name="description"]')) === '');
   await page.goto(`${BASE}/leave-review`, { waitUntil: 'networkidle' });
   const submit = page.locator('form button[type="submit"]');
   await submit.click();
   await page.waitForTimeout(300);
+// ---------------------------------------------------------------- quote draft, kept for the tab
+{
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
+  const service = page.locator('select[name="service"]');
+  await service.selectOption((await service.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean)))[1]);
+  await page.fill('textarea[name="description"]', 'Test only: keep this draft.');
+  const kept = 'We kept what you typed earlier.';
+  await page.locator('main a[href="/before-you-book"]').first().click();
+  await page.waitForURL(/before-you-book/);
+  // Wait for the page itself: until its code arrives the quote form is still on screen.
+  await page.waitForSelector('h1:has-text("before you book")', { timeout: 10000 });
+  await page.goBack();
+  await page.waitForURL(/\/quote$/);
+  await page.waitForSelector(`text=${kept}`, { timeout: 5000 }).catch(() => null);
+  check('quote draft: the description survives a look at another page', (await page.inputValue('textarea[name="description"]')) === 'Test only: keep this draft.');
+  check('quote draft: so does the service', (await service.inputValue()) !== '');
+  check('quote draft: the form says it kept them', (await page.locator(`text=${kept}`).count()) === 1);
+  await axe(page, 'quote with a kept draft');
+  await page.reload({ waitUntil: 'networkidle' });
+  check('quote draft: kept through a reload (a phone dropping the tab)', (await page.inputValue('textarea[name="description"]')) === 'Test only: keep this draft.');
+  await page.locator('button', { hasText: 'Start over' }).click();
+  await page.waitForTimeout(200);
+  check('quote draft: Start over empties the form', (await page.inputValue('textarea[name="description"]')) === '' && (await page.locator(`text=${kept}`).count()) === 0);
+  await page.reload({ waitUntil: 'networkidle' });
+  check('quote draft: nothing comes back after Start over', (await page.inputValue('textarea[name="description"]')) === '');
+  check('no script errors (quote draft)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
   check('review: empty form shows an error summary', await page.locator('[role="alert"]').count() > 0);
   await axe(page, 'review form with errors');
   await page.fill('input[name="customer_name"]', 'Test Person');

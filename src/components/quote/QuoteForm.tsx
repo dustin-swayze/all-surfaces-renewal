@@ -35,6 +35,35 @@ type Method = (typeof METHODS)[number]['value'];
 
 const val = (fd: FormData, key: string) => String(fd.get(key) ?? '').trim();
 
+/**
+ * What the visitor has typed, kept for this tab only (sessionStorage), so it
+ * survives a look at another page or a phone reloading the tab after the
+ * camera. Photos are not kept. Cleared once the request is sent. startedAt
+ * keeps the server's too-fast check honest when a restored form goes quickly.
+ */
+const DRAFT_KEY = 'asr-quote-draft';
+const DRAFT_FIELDS = ['service', 'description', 'name', 'phone', 'email', 'city', 'contact'] as const;
+type Draft = Partial<Record<(typeof DRAFT_FIELDS)[number], string>> & { startedAt?: number };
+
+function readDraft(): Draft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    const d = raw ? (JSON.parse(raw) as unknown) : null;
+    return d && typeof d === 'object' ? (d as Draft) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(d: Draft | null) {
+  try {
+    if (d) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Private mode or storage full: nothing is kept, and that's all.
+  }
+}
+
 function validate(fd: FormData, fields: FieldName[]): Errors {
   const e: Errors = {};
   for (const f of fields) {
@@ -70,6 +99,7 @@ export function QuoteForm() {
   const [run, setRun] = useState(0);
   const [photos, setPhotos] = useState<ShrunkPhoto[]>([]);
   const [photoResult, setPhotoResult] = useState<'none' | 'sent' | 'partial' | 'not-sent'>('none');
+  const [restored, setRestored] = useState(false);
   const photoWork = useRef<Promise<unknown>[]>([]);
 
   const formRef = useRef<HTMLFormElement>(null);
@@ -85,6 +115,47 @@ export function QuoteForm() {
   useEffect(() => {
     startedAt.current = Date.now();
   }, [run]);
+
+  // Put back a draft from earlier in this tab (first mount only: "Send another
+  // request" and "Start over" begin clean). After mount, so hydration matches.
+  useEffect(() => {
+    const form = formRef.current;
+    const draft = run === 0 ? readDraft() : null;
+    if (!form || !draft) return;
+    let any = false;
+    for (const f of DRAFT_FIELDS) {
+      const v = draft[f];
+      if (typeof v !== 'string' || v === '') continue;
+      if (f === 'contact') {
+        form.querySelectorAll<HTMLInputElement>('input[name="contact"]').forEach((r) => (r.checked = r.value === v));
+        continue;
+      }
+      const el = form.elements.namedItem(f);
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) {
+        el.value = v;
+        any = any || el.value !== '';
+      }
+    }
+    if (typeof draft.startedAt === 'number' && draft.startedAt < Date.now()) startedAt.current = draft.startedAt;
+    if (any) setRestored(true);
+  }, [run]);
+
+  function saveDraft() {
+    const form = formRef.current;
+    if (!form || status !== 'idle') return;
+    const fd = new FormData(form);
+    const d: Draft = { startedAt: startedAt.current };
+    for (const f of DRAFT_FIELDS) {
+      const v = fd.get(f);
+      if (typeof v === 'string' && v.trim() !== '') d[f] = v;
+    }
+    writeDraft(d);
+  }
+
+  function startOver() {
+    writeDraft(null);
+    reset();
+  }
 
   // ?service=<id> preselect, after mount so hydration matches the prerender.
   const asked = searchParams.get('service');
@@ -157,6 +228,7 @@ export function QuoteForm() {
     const name = val(fd, 'name');
     const honeypot = String(fd.get('_gotcha') ?? '');
     const finish = () => {
+      writeDraft(null);
       setDone({ first: name.split(/\s+/)[0] ?? name, phrase });
       setStatus('success');
     };
@@ -237,6 +309,8 @@ export function QuoteForm() {
   }
 
   function reset() {
+    writeDraft(null);
+    setRestored(false);
     moved.current = false;
     setStep(1);
     setDir('fwd');
@@ -307,6 +381,7 @@ export function QuoteForm() {
       noValidate
       onSubmit={onSubmit}
       onKeyDown={onKeyDown}
+      onChange={saveDraft}
       data-dir={dir === 'back' ? 'back' : undefined}
       className="grid gap-6"
     >
@@ -326,6 +401,15 @@ export function QuoteForm() {
           <div className="progress-fill" data-step={step} />
         </div>
       </div>
+
+      {restored && step === 1 ? (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 text-[0.95rem] text-[var(--muted)]">
+          We kept what you typed earlier.
+          <button type="button" className="tap font-semibold text-[var(--brand)] underline" onClick={startOver}>
+            Start over
+          </button>
+        </p>
+      ) : null}
 
       {errorFields.length > 0 ? (
         <div ref={summaryRef} tabIndex={-1} role="alert" className="err-summary">
