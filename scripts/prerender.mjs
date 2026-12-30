@@ -18,6 +18,7 @@ process.env.NODE_ENV = 'production';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fillTemplate } from './fill-template.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, 'dist');
@@ -110,7 +111,7 @@ for (const meta of pages) {
   const path = meta.path === '/404' ? '/__not-found__' : meta.path;
   const html = render(path);
   if (!html || html.length < 200) throw new Error(`Empty render for ${meta.path}`);
-  let page = template.replace('<!--app-head-->', head(meta, preloads(path, html))).replace('<!--app-html-->', html);
+  let page = fillTemplate(template, head(meta, preloads(path, html)), html);
   // Marked so a job page answered with this 404 (api/job.ts) shows it as is, rather than looking the job up.
   if (meta === NOT_FOUND) page = page.replace('<html lang="en">', '<html lang="en" data-page="not-found">');
   writeFileSync(resolve(dist, meta.file), page);
