@@ -3,13 +3,29 @@ import { BeforeAfter } from '../components/motion/BeforeAfter';
 import { JobCard } from '../components/gallery/JobCard';
 import { ReviewRail } from '../components/reviews/ReviewRail';
 import { QuoteCta } from '../components/site/QuoteCta';
-import { altFor, job } from '../data/galleryItems';
+import { altFor, galleryItems, job } from '../data/galleryItems';
 import { services } from '../data/services';
 import { siteConfig, TOWNS } from '../data/site';
 import { useGalleryItems } from '../hooks/useGalleryItems';
 import { useReviews } from '../hooks/useReviews';
+import type { GalleryItem } from '../types';
 
 const hero = job('bathtub-01');
+
+/** The row of jobs under the hero, chosen for variety: a counter, a sink, a surround. */
+const CURATED = ['countertop-02', 'sink-01', 'bathroom-03'].map(job);
+const ORIGINAL_PHOTOS = new Set(galleryItems.map((j) => j.afterImage));
+
+/**
+ * When the owner adds a job (approved jobs come first in the gallery order), it
+ * leads the row. The original twelve jobs never do, so today the row is the
+ * curated three. Works from the build-time snapshot, then the live table.
+ */
+function homeJobs(items: GalleryItem[]): GalleryItem[] {
+  const first = items[0];
+  if (!first || ORIGINAL_PHOTOS.has(first.afterImage)) return CURATED;
+  return [first, ...CURATED.slice(0, 2)];
+}
 
 export function Home() {
   const { reviews } = useReviews();
@@ -79,8 +95,8 @@ export function Home() {
           </Link>
         </div>
         <div className="mt-10 grid gap-10 md:grid-cols-3">
-          {['countertop-02', 'sink-01', 'bathroom-03'].map((id) => (
-            <JobCard key={id} job={job(id)} />
+          {homeJobs(items).map((j) => (
+            <JobCard key={j.id} job={j} />
           ))}
         </div>
       </section>
