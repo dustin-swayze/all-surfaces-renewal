@@ -29,6 +29,11 @@ function homeJobs(items: GalleryItem[]): GalleryItem[] {
   return [first, ...CURATED.slice(0, 2)];
 }
 
+/** A curated card keeps its wording here but links to the job's own page: the live row with the same photo. */
+function pageFor(items: GalleryItem[], j: GalleryItem): string | null {
+  return jobPath(items.find((x) => x.afterImage === j.afterImage) ?? j);
+}
+
 export function Home() {
   const { reviews } = useReviews();
   const { items } = useGalleryItems();
@@ -109,7 +114,7 @@ export function Home() {
         </div>
         <div className="mt-10 grid gap-10 md:grid-cols-3">
           {homeJobs(items).map((j) => (
-            <JobCard key={j.id} job={j} href={jobPath(j)} />
+            <JobCard key={j.id} job={j} href={pageFor(items, j)} />
           ))}
         </div>
       </section>
