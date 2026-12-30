@@ -45,7 +45,9 @@ for (const [w, h, dpr, mobile] of SIZES) {
   for (const route of ROUTES) {
     const page = await ctx.newPage();
     const issues = [];
-    page.on('console', (m) => { if (m.type() === 'error') issues.push(`console: ${m.text().slice(0, 200)}`); });
+    // The not-found page answers 404 on purpose; Chrome repeats that in the console.
+    const expected404 = (m) => route.includes('no-such') && /status of 404/.test(m.text()) && m.location()?.url === BASE + route;
+    page.on('console', (m) => { if (m.type() === 'error' && !expected404(m)) issues.push(`console: ${m.text().slice(0, 200)}`); });
     page.on('pageerror', (e) => issues.push(`script error: ${String(e).slice(0, 200)}`));
     page.on('requestfailed', (r) => issues.push(`request failed: ${r.url().slice(0, 140)} (${r.failure()?.errorText})`));
     page.on('response', (r) => {
@@ -54,15 +56,18 @@ for (const [w, h, dpr, mobile] of SIZES) {
     });
     const res = await page.goto(BASE + route, { waitUntil: 'load' }).catch((e) => { issues.push(`load failed: ${e.message}`); return null; });
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-    // Scroll through so lazy images load, then back to the top.
+    // Scroll through so lazy images load, then back to the top. Instantly: the site scrolls
+    // smoothly (html { scroll-behavior: smooth }), and smooth 90 ms steps never reach the lower
+    // photos, which then count as "never finished loading".
     await page.evaluate(async () => {
       for (let y = 0; y < document.documentElement.scrollHeight; y += Math.round(innerHeight * 0.8)) {
-        scrollTo(0, y);
+        scrollTo({ top: y, behavior: 'instant' });
         await new Promise((r) => setTimeout(r, 90));
       }
-      scrollTo(0, 0);
+      scrollTo({ top: 0, behavior: 'instant' });
     });
-    await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+    // "networkidle" fired once already, so waiting for it again returns at once: wait for the photos.
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(250);
     const facts = await page.evaluate(() => {
       const de = document.documentElement;
