@@ -267,6 +267,7 @@ let farJob = '';
   await page.fill('input[name="email"]', 'test@example.com');
   await page.fill('input[name="city"]', 'Johnson City');
   check('quote: two steps, the second sends', (await page.locator('.stepper-head').textContent()).includes('Step 2 of 2'));
+  await axe(page, 'quote step 2');
   await page.locator('input[name="contact"]').first().check();
   const posted = page.waitForResponse((r) => r.url().endsWith('/api/submit-quote'), { timeout: 10000 });
   await page.locator('button[type="submit"]', { hasText: 'Send my request' }).click();

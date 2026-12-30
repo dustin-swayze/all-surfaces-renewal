@@ -603,16 +603,17 @@ export function QuoteForm() {
   );
 }
 
+/** One row of the step 2 summary. A <dl> may hold only dt/dd (one div per pair), so the button sits in the dd. */
 function SummaryRow({ label, value, onChange }: { label: string; value: string; onChange: () => void }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <div>
-        <dt className="font-semibold">{label}</dt>
-        <dd className="break-words">{value}</dd>
-      </div>
-      <button type="button" className="tap underline" onClick={onChange}>
-        Change<span className="sr-only"> {label.toLowerCase()}</span>
-      </button>
+    <div>
+      <dt className="font-semibold">{label}</dt>
+      <dd className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="min-w-0 break-words">{value}</span>
+        <button type="button" className="tap underline" onClick={onChange}>
+          Change<span className="sr-only"> {label.toLowerCase()}</span>
+        </button>
+      </dd>
     </div>
   );
 }
