@@ -24,6 +24,9 @@ import {
  *    to Supabase with `approved = false` for manual review on the
  *    dswayze.dev dashboard.
  *
+ * If the review isn't saved the answer is an error (429 when the endpoint says
+ * too many requests, otherwise 502).
+ *
  * The customer's view: form submits → quick "thanks, we'll review it"
  * confirmation. Reviews appear publicly only after manual approval.
  */
@@ -71,11 +74,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // ── Forward to portfolio review ingest ────────────────────────────────────
+  const notSent = () =>
+    res.status(502).json({ error: "Your review didn't reach us." });
   const ingestKey = process.env.INGEST_API_KEY;
   if (!ingestKey) {
     console.error("[submit-review] INGEST_API_KEY is not set");
-    // Return success to the user; we'll catch the missing key in logs
-    return res.status(200).json({ success: true });
+    return notSent();
   }
 
   try {
@@ -99,12 +103,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
     if (!ingestRes.ok) {
       console.error(`[submit-review] Ingest endpoint returned ${ingestRes.status}`);
+      if (ingestRes.status === 429) {
+        return res.status(429).json({
+          error: "Too many reviews were sent from this connection just now. Please wait a few minutes.",
+        });
+      }
+      return notSent();
     }
   } catch (err) {
     console.error(`[submit-review] Ingest fetch failed: ${describeError(err)}`);
+    return notSent();
   }
 
-  // Always return success to the user — partial backend failures shouldn't
-  // surface as form errors. Issues are visible in Vercel function logs.
   return res.status(200).json({ success: true });
 }

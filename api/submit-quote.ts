@@ -37,16 +37,23 @@ import {
  *      from user input)
  *
  * Photos are optional (up to 4 JPEGs the browser has already shrunk) and never
- * go inside the lead. QUOTE_PHOTOS_DELIVERY picks the mode (see
+ * go inside the lead. They are only read when VITE_QUOTE_PHOTOS=on, the switch
+ * that also shows the photo field. QUOTE_PHOTOS_DELIVERY picks the mode (see
  * docs/quote-photos.md):
  *   unset (default): step 4, then the lead and email carry one line with a link
  *                    to the photo page, or saying the photos couldn't be saved
  *   "formspree":     no step 4; the photos are attached to the Formspree email
  *                    (needs a Formspree plan with file uploads; the request
  *                    becomes multipart/form-data)
+ *
+ * The answer is a success when at least one of the two in step 5 accepted the
+ * request, and a 502 when neither did.
  */
 
 const CONTACT_METHODS = ["phone", "text", "email"] as const;
+
+/** The same switch that shows the photo field (vite.config.ts), read on each request. */
+const quotePhotosEnabled = () => process.env.VITE_QUOTE_PHOTOS === "on";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const guarded = guardRequest(req, res, {
@@ -101,7 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // ── Photos ────────────────────────────────────────────────────────────────
-  const { photos, dropped } = parsePhotos(body.photos);
+  const { photos, dropped } = parsePhotos(quotePhotosEnabled() ? body.photos : undefined);
   const attached = photos.length + dropped;
   const viaFormspree = process.env.QUOTE_PHOTOS_DELIVERY === "formspree";
   const ingestKey = process.env.INGEST_API_KEY;
@@ -128,6 +135,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     note = photoLine(attached, result);
   }
 
+  // True once the lead endpoint or the email service has accepted the request.
+  let delivered = false;
   const errors: string[] = [];
   const tasks: Promise<void>[] = [];
 
@@ -163,7 +172,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               }),
             }
           );
-          if (!ingestRes.ok) errors.push(`ingest status ${ingestRes.status}`);
+          if (ingestRes.ok) delivered = true;
+          else errors.push(`ingest status ${ingestRes.status}`);
         } catch (err) {
           errors.push(`ingest ${describeError(err)}`);
         }
@@ -214,8 +224,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               body: JSON.stringify(payload),
             });
           }
-          if (!formspreeRes.ok) errors.push(`formspree status ${formspreeRes.status}`);
-          else if (emailFiles.length > 0) savedPhotos = emailFiles.length;
+          if (formspreeRes.ok) {
+            delivered = true;
+            if (emailFiles.length > 0) savedPhotos = emailFiles.length;
+          } else {
+            errors.push(`formspree status ${formspreeRes.status}`);
+          }
         } catch (err) {
           errors.push(`formspree ${describeError(err)}`);
         }
@@ -229,9 +243,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error("[submit-quote] Errors:", errors.join("; "));
   }
 
-  // Always return success to the user — partial backend failures shouldn't
-  // show an error to the customer who filled out the form. "photos" lets the
-  // form say honestly whether the photos made it.
+  // Nothing took the request, so the customer needs to know to try again or call.
+  if (!delivered) {
+    return res.status(502).json({ error: "Your request didn't reach us." });
+  }
+
+  // One failed route out of two is still a success: the request reached us.
+  // "photos" lets the form say honestly whether the photos made it.
   return res.status(200).json({
     success: true,
     photos: photoStatus(attached, savedPhotos),
