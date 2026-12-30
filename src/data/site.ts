@@ -25,7 +25,21 @@ export const siteConfig = {
   hours: env.VITE_BUSINESS_HOURS || 'Mon–Fri, 8 AM – 5 PM (or by appointment)',
   logoUrl: env.VITE_LOGO_URL || '/images/logo.png',
   years: 11,
+  /** A number that takes texts. Empty until the owner confirms one; then "Text a photo" links appear. */
+  textPhone: env.VITE_TEXT_PHONE || '',
+  /** The Google Business Profile reviews page. Empty until it is confirmed; then Reviews and Home link to it. */
+  googleReviewsUrl: env.VITE_GOOGLE_REVIEWS_URL || '',
 } as const;
+
+/**
+ * An sms: link to the texting number with a starter message, or null when no
+ * texting number is set. "?&body=" is the form both iOS and Android read.
+ */
+export function smsHref(): string | null {
+  const digits = siteConfig.textPhone.replace(/\D/g, '').slice(-10);
+  if (digits.length !== 10) return null;
+  return `sms:+1${digits}?&body=${encodeURIComponent("Hi, I'd like a quote. Here's a photo of the surface:")}`;
+}
 
 /** The Tri-Cities themselves. The wider town list is still to confirm with the owner. */
 export const TOWNS = ['Johnson City', 'Kingsport', 'Bristol'] as const;

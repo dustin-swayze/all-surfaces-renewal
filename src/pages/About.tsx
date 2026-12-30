@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
-import { siteConfig } from '../data/site';
+import { smsHref, siteConfig } from '../data/site';
 import { imgAttrs } from '../lib/images';
 
 export function About() {
@@ -83,11 +83,22 @@ export function About() {
             <div>
               <dt className="tag">Text</dt>
               <dd className="mt-2 text-[var(--on-dark)]">
-                Choose “Text message” on the{' '}
-                <Link to="/quote" className="underline">
-                  quote form
-                </Link>{' '}
-                and we&apos;ll text you back.
+                {smsHref() ? (
+                  <>
+                    <a href={smsHref()!} className="tap text-xl font-semibold text-white">
+                      {siteConfig.textPhone}
+                    </a>
+                    <span className="block">A photo of the surface helps.</span>
+                  </>
+                ) : (
+                  <>
+                    Choose “Text message” on the{' '}
+                    <Link to="/quote" className="underline">
+                      quote form
+                    </Link>{' '}
+                    and we&apos;ll text you back.
+                  </>
+                )}
               </dd>
             </div>
             <div>

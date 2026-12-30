@@ -5,7 +5,7 @@ import { ReviewRail } from '../components/reviews/ReviewRail';
 import { QuoteCta } from '../components/site/QuoteCta';
 import { altFor, galleryItems, job } from '../data/galleryItems';
 import { services } from '../data/services';
-import { siteConfig, TOWNS } from '../data/site';
+import { siteConfig, smsHref, TOWNS } from '../data/site';
 import { useGalleryItems } from '../hooks/useGalleryItems';
 import { useReviews } from '../hooks/useReviews';
 import type { GalleryItem } from '../types';
@@ -77,7 +77,15 @@ export function Home() {
               </Link>
             </div>
             <p className="mt-4 text-sm text-[var(--muted)]">
-              {siteConfig.hours}. Rather text? Choose “Text message” on the quote form.
+              {siteConfig.hours}. Rather text?{' '}
+              {smsHref() ? (
+                <a href={smsHref()!} className="underline">
+                  Text a photo to {siteConfig.textPhone}
+                </a>
+              ) : (
+                <>Choose “Text message” on the quote form</>
+              )}
+              .
             </p>
           </div>
         </div>
@@ -172,12 +180,22 @@ export function Home() {
               What customers say
             </h2>
           </div>
-          <Link to="/reviews" className="arrow-link tap font-semibold underline">
-            All reviews{' '}
-            <span className="arr" aria-hidden="true">
-              →
-            </span>
-          </Link>
+          <div className="flex flex-wrap gap-x-6">
+            <Link to="/reviews" className="arrow-link tap font-semibold underline">
+              All reviews{' '}
+              <span className="arr" aria-hidden="true">
+                →
+              </span>
+            </Link>
+            {siteConfig.googleReviewsUrl ? (
+              <a href={siteConfig.googleReviewsUrl} className="arrow-link tap font-semibold underline" rel="noreferrer">
+                Our reviews on Google{' '}
+                <span className="arr" aria-hidden="true">
+                  →
+                </span>
+              </a>
+            ) : null}
+          </div>
         </div>
         <div className="mt-8">
           {reviews.length > 0 ? (

@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_SERVICE_AREA?: string;
   readonly VITE_BUSINESS_HOURS?: string;
   readonly VITE_LOGO_URL?: string;
+  readonly VITE_TEXT_PHONE?: string;
+  readonly VITE_GOOGLE_REVIEWS_URL?: string;
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
 }

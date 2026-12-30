@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteForm } from '../components/quote/QuoteForm';
 import { ReviewCard } from '../components/reviews/ReviewCard';
-import { siteConfig } from '../data/site';
+import { siteConfig, smsHref } from '../data/site';
 import { useReviews } from '../hooks/useReviews';
 import type { Review } from '../types';
 
@@ -46,6 +46,11 @@ export function Quote() {
             <a href={siteConfig.tel} className="btn btn-ghost mt-4 w-full text-[var(--brand)]">
               Call {siteConfig.phone}
             </a>
+            {smsHref() ? (
+              <a href={smsHref()!} className="btn btn-ghost mt-3 w-full text-[var(--brand)]">
+                Text a photo to {siteConfig.textPhone}
+              </a>
+            ) : null}
             <dl className="mt-6 grid gap-4 text-[0.95rem]">
               <div>
                 <dt className="font-semibold">Hours</dt>
