@@ -6,7 +6,7 @@ import { keepNames } from '../../lib/keep-names';
 export function SiteFooter() {
   return (
     <footer className="on-dark bg-[var(--brand-dark)] text-[#dfe6ef]">
-      <div className="mx-auto grid max-w-6xl gap-8 px-5 py-12 text-[0.95rem] sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-6 px-5 py-10 text-[0.95rem] sm:grid-cols-2 lg:grid-cols-[1.1fr_1.1fr_1.5fr_0.8fr]">
         <div>
           <p className="font-serif text-xl text-white">{siteConfig.name}</p>
           <p className="mt-2">{keepNames(siteConfig.serviceArea)}.</p>
@@ -30,7 +30,7 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Footer">
           <h2 className="tag">Pages</h2>
-          <ul className="mt-2">
+          <ul className="mt-2 grid grid-cols-2 gap-x-6">
             <li>
               <Link to="/" className="tap">
                 Home
@@ -52,7 +52,7 @@ export function SiteFooter() {
         </nav>
         <div>
           <h2 className="tag">More</h2>
-          <ul className="mt-2">
+          <ul className="mt-2 grid grid-cols-2 gap-x-6 lg:grid-cols-1">
             <li>
               <Link to="/leave-review" className="tap">
                 Leave a review
