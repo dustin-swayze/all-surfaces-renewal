@@ -167,7 +167,7 @@ async function loadHandlers() {
             console.log('[api stub] photos: request aborted by the handler');
             reject(new DOMException('This operation was aborted', 'AbortError'));
           };
-          const timer = setTimeout(done, 8000);
+          const timer = setTimeout(done, 12000); // longer than the handler's 10 s wait
           if (init.signal?.aborted) abort();
           else init.signal?.addEventListener('abort', abort, { once: true });
         });

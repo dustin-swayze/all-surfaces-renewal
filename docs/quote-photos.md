@@ -11,13 +11,15 @@ and with it off nothing about the form changes.
 2. The server checks them (`api/_lib/photos.ts`): JPEG only, at most 4, 1 MB each, 2.9 MB in
    total. Anything else is left out and counted; it never blocks the request.
 3. The server posts the photos **first** to the portfolio photos endpoint, and waits at most
-   5 seconds.
+   10 seconds (cleaning up to four photos and storing five files, plus a possible cold start).
+   The function may run for 30 seconds in all (`maxDuration` in `vercel.json`), so the lead and
+   email still have time after a slow photos call.
 4. Then it sends the lead and the owner's email, each with one photo line:
    - `Photos (3): https://www.dswayze.dev/lead-photos/<token>` (a private page with the
      photos), plus `(1 more couldn't be saved)` if some were left out, or
    - `The customer attached 3 photos but they couldn't be saved. Ask them to text them.`
 
-A photo problem never loses a lead, and never delays it by more than those 5 seconds. The
+A photo problem never loses a lead, and never delays it by more than those 10 seconds. The
 photos are not inside the lead itself: the lead endpoint refuses bodies over 64 KB. The
 server's reply tells the form `none`, `sent`, `partial` or `not-sent`, so the customer is
 told honestly.
@@ -62,4 +64,4 @@ node scripts/serve-dist.mjs --api=stub
 
 The stub sends nothing anywhere: it prints what it would have sent. To see the other
 outcomes, start it with `STUB_PHOTOS=fail` (the endpoint errors) or `STUB_PHOTOS=slow` (it
-is too slow and the 5-second timeout applies).
+is too slow and the 10-second timeout applies).

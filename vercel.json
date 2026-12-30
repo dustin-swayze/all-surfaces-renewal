@@ -1,6 +1,9 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/submit-quote.ts": { "maxDuration": 30 }
+  },
   "redirects": [
     { "source": "/contact", "destination": "/about#contact", "permanent": true }
   ],

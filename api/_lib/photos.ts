@@ -24,7 +24,13 @@ export const QUOTE_MAX_BODY_BYTES = 4_000_000;
 
 /** Where photos are saved (the dswayze.dev repo), before the lead is sent. */
 export const PHOTOS_ENDPOINT = "https://www.dswayze.dev/api/leads/photos?source=allsurfacefix.com";
-export const PHOTOS_TIMEOUT_MS = 5000;
+/**
+ * How long the photos call may take before the lead goes without them. The
+ * endpoint cleans up to four photos and stores five files, and a cold start
+ * alone can take two seconds, so 5 s lost real photos. The function's own
+ * limit is 30 s (vercel.json), which leaves room for the lead and email after.
+ */
+export const PHOTOS_TIMEOUT_MS = 10_000;
 
 export interface QuotePhoto {
   /** Made here, never taken from the request. */

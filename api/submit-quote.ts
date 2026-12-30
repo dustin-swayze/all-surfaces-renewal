@@ -29,7 +29,7 @@ import {
  * 1. Method / content-type / size / Origin / best-effort rate-limit checks
  * 2. Honeypot + fill-time check (drops bot submissions silently)
  * 3. Validates every field (type, length, allowed values, no control chars)
- * 4. Saves any photos to the dswayze.dev photos endpoint (5 s timeout)
+ * 4. Saves any photos to the dswayze.dev photos endpoint (10 s timeout; the function may run 30 s, vercel.json)
  * 5. In parallel:
  *    - POSTs to the portfolio ingest endpoint → saves lead to Supabase
  *    - Forwards to Formspree → sends email notification to owner
