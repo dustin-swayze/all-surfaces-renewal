@@ -196,7 +196,6 @@ export function Gallery() {
             <li key={j.id} className="job" data-job={j.id}>
               <JobCard
                 job={j}
-                className="reveal"
                 mediaRef={(el) => {
                   if (el) mediaRefs.current.set(j.id, el);
                   else mediaRefs.current.delete(j.id);

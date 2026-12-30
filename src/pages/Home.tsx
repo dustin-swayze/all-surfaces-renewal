@@ -82,7 +82,7 @@ export function Home() {
         </div>
         <div className="mt-10 grid gap-10 md:grid-cols-3">
           {['countertop-02', 'sink-01', 'bathroom-03'].map((id) => (
-            <JobCard key={id} job={job(id)} className="reveal" />
+            <JobCard key={id} job={job(id)} />
           ))}
         </div>
       </section>
@@ -105,7 +105,7 @@ export function Home() {
           </div>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((s, i) => (
-              <li key={s.id} className="reveal">
+              <li key={s.id}>
                 <div className="svc-card">
                   <span aria-hidden="true" className="num">
                     {String(i + 1).padStart(2, '0')}
@@ -129,7 +129,7 @@ export function Home() {
       </section>
 
       <section aria-labelledby="area-h" className="mx-auto max-w-6xl px-5">
-        <div className="card-overlap reveal grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
+        <div className="card-overlap grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
           <div>
             <h2 id="area-h" className="text-3xl">
               {siteConfig.serviceArea}

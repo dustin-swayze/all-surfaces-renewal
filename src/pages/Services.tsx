@@ -59,7 +59,7 @@ export function Services() {
               </Link>
             </div>
             {s.photo ? (
-              <div className="photo-stack reveal">
+              <div className="photo-stack">
                 <div className="photo aspect-[4/3]">
                   <img
                     {...imgAttrs(`/images/gallery/${s.photo.file}`, '(min-width: 768px) 50vw, 100vw')}
@@ -70,7 +70,7 @@ export function Services() {
                 </div>
               </div>
             ) : (
-              <div className="card-plain reveal">
+              <div className="card-plain">
                 <p className="tag">Surfaces we work on</p>
                 <ul className="mt-4 flex flex-wrap gap-2">
                   {MATERIALS.map((m) => (
