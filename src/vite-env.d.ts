@@ -8,8 +8,6 @@ interface ImportMetaEnv {
   readonly VITE_SERVICE_AREA?: string;
   readonly VITE_BUSINESS_HOURS?: string;
   readonly VITE_LOGO_URL?: string;
-  readonly VITE_TEXT_PHONE?: string;
-  readonly VITE_GOOGLE_REVIEWS_URL?: string;
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
 }
@@ -22,3 +20,5 @@ interface ImportMeta {
 declare const __BUILD_YEAR__: string;
 /** Set in vite.config.ts at build time: show the photo field on the quote form. */
 declare const __QUOTE_PHOTOS__: boolean;
+/** Owner-fact notes are shown in this build (dev server, previews). See scripts/owner-notes-mode.mjs. */
+declare const __OWNER_NOTES__: boolean;

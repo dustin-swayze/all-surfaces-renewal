@@ -67,14 +67,15 @@ The `fetch` route keeps the security model identical and drops about 200 KB of J
 - When the live read fails (a forced 500), the page keeps the 6 snapshot reviews, with no script errors.
 - Submitting a review against the local stub returns 200, and the success message takes focus. The handler logged the ingest call it would have made; nothing left the machine.
 
-## Placeholders (visible on the pages in [brackets])
+## Owner facts (src/data/owner-facts.ts)
 
-- Owner's name, portrait and a few words, on About.
-- The full list of surrounding towns, on Service area.
-- The Google review link, on Reviews. Set `VITE_GOOGLE_REVIEWS_URL` and Reviews and Home link to it.
-- A number that takes texts. Set `VITE_TEXT_PHONE` and "Text a photo" links (sms: with a starter message) appear on Home, About and the quote page.
-- On Before you book: where prices start, hours until a tub or counter can be used, the prep steps and coating, ventilation and how long the smell lasts, the warranty terms and where they're written, how appointments are confirmed, and anything the coating needs beyond the care list.
-- Warranty and turnaround claims are held back. Only "within one business day" is kept, because the live site already says it.
+Every fact only the owner can give is one entry in `src/data/owner-facts.ts`, null until the owner confirms it, with the question to ask them beside it. Filling one in puts it on the site.
+
+While a fact is missing, the dev server and Vercel previews show a dashed note where it would go ("[…, to confirm with the owner.]"). Production builds leave the note out. They also leave out the two questions on Before you book that have no answer without their fact (cost without starting prices, warranty without the terms), and the links that promise those answers change to match. `npm run build` ends with `scripts/check-owner-notes.mjs`, which fails a production build if a note reaches any page. `VITE_OWNER_NOTES=on` shows the notes in any build; `=off` hides them anywhere.
+
+The facts: how appointments are confirmed; where prices start; the prep steps and coating; hours before a tub or counter can be used; airing out and how long the smell lasts; the warranty; care beyond the list; whether national average costs may be shown beside the options (production hides that column until the owner says yes); the owner's name, words and portrait; towns beyond the Tri-Cities; a number that takes texts; the Google review link.
+
+Warranty and turnaround claims are held back. Only "within one business day" and "free, no-obligation quote" are kept, because the live site already says them.
 
 ## Motion spec
 
@@ -193,7 +194,7 @@ Its screenshots and clips are made by the two capture scripts there and are not 
 ## Owner approval checklist
 
 - [ ] Open the preview on a phone and a desktop. Check every page reads right and the photos are the owner's own jobs.
-- [ ] Confirm or supply: owner name and portrait, the town list, the Google review link, and any warranty or turnaround wording.
+- [ ] Go through `src/data/owner-facts.ts` with the owner: each entry has the question to ask. Anything left null stays off the live site.
 - [ ] Confirm the facts used: phone, email, hours, "11 years", the Tri-Cities service area, and "reply within one business day".
 - [ ] Check that the Vercel Preview and Production envs both have `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 - [ ] Decide on the logo: the existing logo is kept on the new palette.

@@ -1,5 +1,7 @@
+import { OwnerNote } from '../components/site/OwnerNote';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
+import { OWNER_FACTS } from '../data/owner-facts';
 import { TriCitiesMap } from '../components/TriCitiesMap';
 import { siteConfig, TOWNS } from '../data/site';
 
@@ -28,7 +30,15 @@ export function ServiceArea() {
                   {t}
                 </li>
               ))}
-              <li className="town-dark town-dashed">Surrounding towns [list to confirm with the owner]</li>
+              {OWNER_FACTS.moreTowns ? (
+                OWNER_FACTS.moreTowns.map((t) => (
+                  <li key={t} className="town-dark">
+                    {t}
+                  </li>
+                ))
+              ) : (
+                <OwnerNote fact="moreTowns" as="li" className="town-dark town-dashed" />
+              )}
             </ul>
             <p className="mt-6 text-[var(--on-dark)]">The dashed ring on the map stands for the surrounding areas.</p>
           </div>

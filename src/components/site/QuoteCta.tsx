@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { answersTopics } from '../../data/owner-facts';
 import { siteConfig } from '../../data/site';
 
 /** Closing call to action used at the bottom of most pages. */
@@ -31,7 +32,7 @@ export function QuoteCta({
               to="/before-you-book"
               className={`arrow-link tap mt-3 font-semibold underline ${dark ? 'text-white' : 'text-[var(--brand)]'}`}
             >
-              Questions first? Cost, cure time and warranty{'\u00a0'}
+              Questions first? {answersTopics()}{'\u00a0'}
               <span className="arr" aria-hidden="true">
                 →
               </span>

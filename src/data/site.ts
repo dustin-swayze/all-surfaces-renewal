@@ -4,9 +4,11 @@
  * footer and the JSON-LD always carry the same NAP.
  *
  * Nothing here is invented. Facts still to confirm with the owner (wider town
- * list, warranty, turnaround, owner name and portrait, Google review link) are
- * NOT in this file; pages mark them as placeholders where they would go.
+ * list, warranty, cure time, owner name and portrait, a texting number, the
+ * Google review link) are NOT in this file: they are in owner-facts.ts.
  */
+import { OWNER_FACTS } from './owner-facts';
+
 const env = import.meta.env;
 
 const phone = env.VITE_CONTACT_PHONE || '(423) 863-7041';
@@ -25,18 +27,14 @@ export const siteConfig = {
   hours: env.VITE_BUSINESS_HOURS || 'Mon–Fri, 8 AM – 5 PM (or by appointment)',
   logoUrl: env.VITE_LOGO_URL || '/images/logo.png',
   years: 11,
-  /** A number that takes texts. Empty until the owner confirms one; then "Text a photo" links appear. */
-  textPhone: env.VITE_TEXT_PHONE || '',
-  /** The Google Business Profile reviews page. Empty until it is confirmed; then Reviews and Home link to it. */
-  googleReviewsUrl: env.VITE_GOOGLE_REVIEWS_URL || '',
 } as const;
 
 /**
- * An sms: link to the texting number with a starter message, or null when no
- * texting number is set. "?&body=" is the form both iOS and Android read.
+ * An sms: link to the texting number (owner-facts.ts) with a starter message,
+ * or null until one is set. "?&body=" is the form both iOS and Android read.
  */
 export function smsHref(): string | null {
-  const digits = siteConfig.textPhone.replace(/\D/g, '').slice(-10);
+  const digits = (OWNER_FACTS.textNumber ?? '').replace(/\D/g, '').slice(-10);
   if (digits.length !== 10) return null;
   return `sms:+1${digits}?&body=${encodeURIComponent("Hi, I'd like a quote. Here's a photo of the surface:")}`;
 }

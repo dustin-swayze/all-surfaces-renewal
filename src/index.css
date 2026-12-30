@@ -790,6 +790,20 @@
   .compare .is-ours th {
     box-shadow: inset 3px 0 0 var(--accent);
   }
+  .compare thead th {
+    vertical-align: bottom;
+  }
+  /* the cost column names its source right in the heading */
+  .compare-src {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+  @media (min-width: 640px) {
+    .compare-src {
+      white-space: nowrap;
+    }
+  }
   .compare-note {
     display: block;
     font-size: 0.82rem;

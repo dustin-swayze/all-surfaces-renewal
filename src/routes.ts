@@ -1,3 +1,4 @@
+import { SHOWS } from './data/owner-facts';
 import { siteConfig } from './data/site';
 
 /**
@@ -46,9 +47,12 @@ export const ROUTES: RouteMeta[] = [
     file: 'before-you-book.html',
     image: 'before-you-book.jpg',
     imageAlt: 'Straight answers before you book. Beside it, a sink refinished in gray.',
-    title: `Before You Book: Cost, Peeling, Cure Time & Care | ${brand}`,
-    description:
-      'What to ask any refinisher before you book: cost compared with a liner or a new tub, peeling, when you can use it again, fumes, warranty and care.',
+    title: SHOWS.costQuestion || SHOWS.costColumn
+      ? `Before You Book: Cost, Peeling, Cure Time & Care | ${brand}`
+      : `Before You Book: Peeling, Cure Time, Fumes & Care | ${brand}`,
+    description: `What to ask any refinisher before you book: ${
+      SHOWS.costQuestion || SHOWS.costColumn ? 'cost compared with a liner or a new tub' : 'refinishing compared with a liner or a new tub'
+    }, peeling, when you can use it again, fumes${SHOWS.warrantyQuestion ? ', warranty' : ''} and care.`,
   },
   {
     path: '/gallery',

@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
 import { ReviewCard } from '../components/reviews/ReviewCard';
-import { siteConfig } from '../data/site';
+import { OwnerNote } from '../components/site/OwnerNote';
+import { OWNER_FACTS } from '../data/owner-facts';
 import { useReviews } from '../hooks/useReviews';
 
 export function Reviews() {
@@ -58,14 +59,12 @@ export function Reviews() {
             <Link to="/leave-review" className="btn btn-light">
               Leave a review
             </Link>
-            {siteConfig.googleReviewsUrl ? (
-              <a href={siteConfig.googleReviewsUrl} className="tap font-semibold text-white underline" rel="noreferrer">
+            {OWNER_FACTS.googleReviewsUrl ? (
+              <a href={OWNER_FACTS.googleReviewsUrl} className="tap font-semibold text-white underline" rel="noreferrer">
                 Or read and leave reviews on Google
               </a>
             ) : (
-              <p className="text-sm text-[var(--on-dark-muted)]">
-                Google review link: [to add once the Business Profile is confirmed]
-              </p>
+              <OwnerNote fact="googleReviewsUrl" className="text-sm text-[var(--on-dark-muted)]" />
             )}
           </div>
         </div>

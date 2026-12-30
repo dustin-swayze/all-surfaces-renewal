@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
+import { OwnerNote } from '../components/site/OwnerNote';
+import { OWNER_FACTS } from '../data/owner-facts';
 import { smsHref, siteConfig } from '../data/site';
 import { imgAttrs } from '../lib/images';
 
@@ -59,10 +61,26 @@ export function About() {
             </li>
           </ul>
 
-          <p className="placeholder mt-10">
-            [Owner&apos;s name and portrait, with two or three sentences in their own words. Added once the owner
-            approves them.]
-          </p>
+          {OWNER_FACTS.owner ? (
+            <figure className="owner-card mt-10">
+              {OWNER_FACTS.owner.photo ? (
+                <img
+                  src={OWNER_FACTS.owner.photo}
+                  alt={OWNER_FACTS.owner.photoAlt ?? OWNER_FACTS.owner.name}
+                  width={160}
+                  height={160}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : null}
+              <blockquote>
+                <p>{OWNER_FACTS.owner.words}</p>
+              </blockquote>
+              <figcaption>{OWNER_FACTS.owner.name}</figcaption>
+            </figure>
+          ) : (
+            <OwnerNote fact="owner" className="placeholder mt-10" />
+          )}
         </div>
       </section>
 
@@ -86,7 +104,7 @@ export function About() {
                 {smsHref() ? (
                   <>
                     <a href={smsHref()!} className="tap text-xl font-semibold text-white">
-                      {siteConfig.textPhone}
+                      {OWNER_FACTS.textNumber}
                     </a>
                     <span className="block">A photo of the surface helps.</span>
                   </>

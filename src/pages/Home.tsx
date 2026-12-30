@@ -5,6 +5,7 @@ import { ReviewRail } from '../components/reviews/ReviewRail';
 import { QuoteCta } from '../components/site/QuoteCta';
 import { altFor, galleryItems, job } from '../data/galleryItems';
 import { services } from '../data/services';
+import { OWNER_FACTS } from '../data/owner-facts';
 import { siteConfig, smsHref, TOWNS } from '../data/site';
 import { useGalleryItems } from '../hooks/useGalleryItems';
 import { useReviews } from '../hooks/useReviews';
@@ -80,7 +81,7 @@ export function Home() {
               {siteConfig.hours}. Rather text?{' '}
               {smsHref() ? (
                 <a href={smsHref()!} className="underline">
-                  Text a photo to {siteConfig.textPhone}
+                  Text a photo to {OWNER_FACTS.textNumber}
                 </a>
               ) : (
                 <>Choose “Text message” on the quote form</>
@@ -187,8 +188,8 @@ export function Home() {
                 →
               </span>
             </Link>
-            {siteConfig.googleReviewsUrl ? (
-              <a href={siteConfig.googleReviewsUrl} className="arrow-link tap font-semibold underline" rel="noreferrer">
+            {OWNER_FACTS.googleReviewsUrl ? (
+              <a href={OWNER_FACTS.googleReviewsUrl} className="arrow-link tap font-semibold underline" rel="noreferrer">
                 Our reviews on Google{'\u00a0'}
                 <span className="arr" aria-hidden="true">
                   →

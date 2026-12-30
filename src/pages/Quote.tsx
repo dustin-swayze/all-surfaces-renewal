@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteForm } from '../components/quote/QuoteForm';
 import { ReviewCard } from '../components/reviews/ReviewCard';
+import { answersTopics, OWNER_FACTS } from '../data/owner-facts';
 import { siteConfig, smsHref } from '../data/site';
 import { useReviews } from '../hooks/useReviews';
 import type { Review } from '../types';
@@ -48,7 +49,7 @@ export function Quote() {
             </a>
             {smsHref() ? (
               <a href={smsHref()!} className="btn btn-ghost mt-3 w-full text-[var(--brand)]">
-                Text a photo to {siteConfig.textPhone}
+                Text a photo to {OWNER_FACTS.textNumber}
               </a>
             ) : null}
             <dl className="mt-6 grid gap-4 text-[0.95rem]">
@@ -78,7 +79,7 @@ export function Quote() {
             <li>We agree on a price and a time, then do the work in your home.</li>
           </ol>
           <Link to="/before-you-book" className="arrow-link tap mt-6 font-semibold underline">
-            Cost, cure time and warranty: before you book{'\u00a0'}
+            {answersTopics()}: before you book{'\u00a0'}
             <span className="arr" aria-hidden="true">
               →
             </span>

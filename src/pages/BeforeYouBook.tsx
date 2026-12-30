@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { OwnerFact, OwnerNote } from '../components/site/OwnerNote';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
+import { OWNER_FACTS, SHOWS } from '../data/owner-facts';
 import { siteConfig } from '../data/site';
 
 /**
@@ -10,24 +12,28 @@ import { siteConfig } from '../data/site';
  * no idea of cost or how long the tub is out of use.
  *
  * Facts only the owner can give (prices, cure time, warranty terms, prep steps)
- * are dashed placeholders until confirmed; see docs/redesign-build-2026-12.md.
- * The cost table quotes one national source, with its date and a link.
+ * live in src/data/owner-facts.ts. Until one is confirmed, previews show a
+ * dashed note where it goes and production leaves it out, along with any
+ * question that has no answer without it (cost, warranty: see SHOWS).
+ * The national costs column names its source in its heading, and needs the
+ * owner's yes before production shows it.
  */
 
 const COST_SOURCE = 'https://www.thisoldhouse.com/bathrooms/bathtub-refinishing-cost';
 
-const SECTIONS = [
-  { id: 'hearing-back', label: 'Hearing back' },
-  { id: 'cost', label: 'Cost' },
-  { id: 'peeling', label: 'Peeling' },
-  { id: 'using-it', label: 'Using it again' },
-  { id: 'fumes', label: 'Fumes' },
-  { id: 'warranty', label: 'Warranty' },
-  { id: 'compared', label: 'Other options' },
-  { id: 'care', label: 'Looking after it' },
+const ALL_SECTIONS = [
+  { id: 'hearing-back', label: 'Hearing back', shown: true },
+  { id: 'cost', label: 'Cost', shown: SHOWS.costQuestion },
+  { id: 'peeling', label: 'Peeling', shown: true },
+  { id: 'using-it', label: 'Using it again', shown: true },
+  { id: 'fumes', label: 'Fumes', shown: true },
+  { id: 'warranty', label: 'Warranty', shown: SHOWS.warrantyQuestion },
+  { id: 'compared', label: 'Other options', shown: true },
+  { id: 'care', label: 'Looking after it', shown: true },
 ] as const;
 
-type SectionId = (typeof SECTIONS)[number]['id'];
+type SectionId = (typeof ALL_SECTIONS)[number]['id'];
+const SECTIONS = ALL_SECTIONS.filter((s) => s.shown);
 
 const OPTIONS = [
   {
@@ -62,11 +68,6 @@ function Question({ id, title, children }: { id: SectionId; title: string; child
       <div className="answer">{children}</div>
     </section>
   );
-}
-
-/** A fact only the owner can give. Shown as a dashed box until it's confirmed. */
-function ToConfirm({ children }: { children: ReactNode }) {
-  return <p className="placeholder placeholder-sm">[{children}, to confirm with the owner.]</p>;
 }
 
 function PrintCare() {
@@ -123,22 +124,24 @@ export function BeforeYouBook() {
             </a>
             . A call is the quickest way to reach us.
           </p>
-          <ToConfirm>How we confirm the appointment before the day</ToConfirm>
+          <OwnerFact fact="appointmentConfirm" />
         </Question>
 
-        <Question id="cost" title="What will it cost?">
-          <p>
-            It depends on the surface, its size, how much repair it needs and the color you want, so every job gets
-            its own free quote. Photos with your request help us see the job sooner.
-          </p>
-          <ToConfirm>Where prices start for a standard tub, a tile surround and a countertop</ToConfirm>
-          <p>
-            <a href="#compared" className="underline">
-              How refinishing compares with a liner, a new tub or a kit
-            </a>
-            .
-          </p>
-        </Question>
+        {SHOWS.costQuestion ? (
+          <Question id="cost" title="What will it cost?">
+            <p>
+              It depends on the surface, its size, how much repair it needs and the color you want, so every job gets
+              its own free quote.{__QUOTE_PHOTOS__ ? ' Photos with your request help us see the job sooner.' : ''}
+            </p>
+            <OwnerFact fact="startingPrices" />
+            <p>
+              <a href="#compared" className="underline">
+                How refinishing compares with a liner, a new tub or a kit
+              </a>
+              .
+            </p>
+          </Question>
+        ) : null}
 
         <Question id="peeling" title="Will it peel?">
           <p>
@@ -147,7 +150,7 @@ export function BeforeYouBook() {
             Soap scum, old caulk or moisture left underneath will make it lift.
           </p>
           <p>That&apos;s why the work starts with repairs and prep, before any coating goes on.</p>
-          <ToConfirm>Our prep steps, in order, and the coating we use</ToConfirm>
+          <OwnerFact fact="prepSteps" />
           <p>
             After that it comes down to care:{' '}
             <a href="#care" className="underline">
@@ -162,36 +165,50 @@ export function BeforeYouBook() {
             Not straight away. The new finish needs time to harden before it gets wet or takes weight, so plan for
             that bathroom or counter to be out of use until then.
           </p>
-          <ToConfirm>Hours until the first shower or bath, and until a countertop can be used</ToConfirm>
+          <OwnerFact fact="cureTime" />
         </Question>
 
         <Question id="fumes" title="What about the smell?">
           <p>Refinishing coatings give off fumes while they go on and while they cure.</p>
-          <ToConfirm>
-            How we ventilate the room, whether you need to be out of the house, and how long the smell lasts
-          </ToConfirm>
+          <OwnerFact fact="fumes" />
           <p>
             If anyone at home has asthma or breathing problems, or you keep birds, mention it when you book so you can
             plan around the work.
           </p>
         </Question>
 
-        <Question id="warranty" title="What does the warranty cover?">
-          <ToConfirm>How long the warranty runs, what it covers, what it doesn&apos;t, and where it&apos;s written down</ToConfirm>
-          <p>
-            Whoever you hire, ask for the warranty in writing before the work starts, including what would void it.
-          </p>
-        </Question>
+        {SHOWS.warrantyQuestion ? (
+          <Question id="warranty" title="What does the warranty cover?">
+            <OwnerFact fact="warranty" />
+            <p>
+              Whoever you hire, ask for the warranty in writing before the work starts, including what would void it.
+            </p>
+          </Question>
+        ) : null}
 
         <Question id="compared" title="Refinish, line, replace or do it yourself?">
           <p>Refinishing keeps your tub and gives it a new surface. Here is how it compares with the other options.</p>
           <div className="compare-wrap">
             <table className="compare">
-              <caption className="sr-only">Ways to deal with a worn tub, with typical national costs</caption>
+              <caption className="sr-only">
+                {SHOWS.costColumn
+                  ? 'Ways to deal with a worn tub, with national average costs (not our prices)'
+                  : 'Ways to deal with a worn tub'}
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Option</th>
-                  <th scope="col">Typical cost</th>
+                  {SHOWS.costColumn ? (
+                    <th scope="col">
+                      National average
+                      <span className="compare-src">
+                        <a href={COST_SOURCE} className="underline" rel="noreferrer">
+                          This Old House
+                        </a>
+                        , March{'\u00a0'}2026
+                      </span>
+                    </th>
+                  ) : null}
                   <th scope="col">Your tub</th>
                 </tr>
               </thead>
@@ -202,20 +219,30 @@ export function BeforeYouBook() {
                       {o.name}
                       {o.note ? <span className="compare-note">{o.note}</span> : null}
                     </th>
-                    <td className="whitespace-nowrap">{o.cost}</td>
+                    {SHOWS.costColumn ? <td className="whitespace-nowrap">{o.cost}</td> : null}
                     <td>{o.tub}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="text-[0.95rem] text-[var(--muted)]">
-            Typical costs are national figures from{' '}
-            <a href={COST_SOURCE} className="underline" rel="noreferrer">
-              This Old House&apos;s bathtub refinishing cost guide
-            </a>{' '}
-            (updated March 2026), not our prices. Your quote depends on the surface.
+          {SHOWS.costColumn ? (
+            <p className="text-[0.95rem] text-[var(--muted)]">
+              Those are national figures, not our prices. Your quote depends on the surface.
+            </p>
+          ) : null}
+          {OWNER_FACTS.nationalCostsOk === null ? <OwnerNote fact="nationalCostsOk" /> : null}
+          <h3 className="mt-4 text-xl">When a new tub is the better buy</h3>
+          <p>
+            Refinishing renews the surface. It can&apos;t fix what&apos;s underneath, so it&apos;s usually the wrong
+            choice when:
           </p>
+          <ul className="ticks">
+            <li>the tub flexes or moves when you stand in it, so a crack keeps coming back;</li>
+            <li>water has gotten under it and the floor is soft;</li>
+            <li>you want a different size or shape, or the drain in a different place.</li>
+          </ul>
+          <p>Then a new tub is worth the money.</p>
         </Question>
 
         <Question id="care" title="Looking after it">
@@ -225,7 +252,7 @@ export function BeforeYouBook() {
               <li key={c}>{c}</li>
             ))}
           </ul>
-          <ToConfirm>Anything our coating needs on top of this, and how soon after the job it can be cleaned</ToConfirm>
+          <OwnerFact fact="careExtra" />
           <p className="print-only">
             {siteConfig.name} · {siteConfig.phone} · allsurfacefix.com
           </p>
