@@ -429,6 +429,27 @@ for (const [w, want] of [[390, 1], [768, 2], [1440, 3]]) {
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- phone bar, not on the quote page
+{
+  // The bar's "Get a quote" would lead to the page itself, and the bar would cover Continue
+  // and the box being typed in: on the quote page there is no bar and no room kept for it.
+  const { ctx, page } = await newPage({ isMobile: true, hasTouch: true });
+  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
+  const onQuote = await page.locator('.mobile-bar').count();
+  const room = await page.evaluate(() => getComputedStyle(document.querySelector('.site')).paddingBottom);
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  const onHome = await page.locator('.mobile-bar').count();
+  check('phone bar: on Home, not on the quote page, with no empty room kept for it there', onQuote === 0 && onHome === 1 && room === '0px', `quote ${onQuote}, home ${onHome}, room ${room}`);
+  await page.locator('.mobile-bar a', { hasText: 'Get a quote' }).click();
+  await page.waitForURL('**/quote');
+  const gone = await page.locator('.mobile-bar').count();
+  await page.goBack();
+  await page.waitForURL(`${BASE}/`);
+  const back = await page.locator('.mobile-bar').count();
+  check('phone bar: leaves when the quote page opens in the site, and comes back after', gone === 0 && back === 1, `${gone}, ${back}`);
+  await ctx.close();
+}
+
 // ---------------------------------------------------------------- quote form (stub API)
 {
   const { ctx, page, errors } = await newPage();

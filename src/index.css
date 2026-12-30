@@ -101,7 +101,7 @@
     overflow-x: clip;
   }
   @media (max-width: 767px) {
-    .site {
+    .site.has-bar {
       padding-bottom: 5.25rem; /* room for the bottom call bar */
     }
   }

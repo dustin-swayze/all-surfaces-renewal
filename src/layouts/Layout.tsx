@@ -8,7 +8,9 @@ import { metaFor } from '../routes';
 
 /**
  * Shared page chrome: skip link, header, <main>, footer and the phone-only
- * call/quote bar.
+ * call/quote bar. Not on the quote page: its "Get a quote" would lead back to
+ * the same page while covering Continue and the box being typed in, and the
+ * page has its own call card.
  *
  * On client-side navigation it scrolls to the top (or to #hash), moves focus
  * to <main> so screen readers start on the new page, and updates the head.
@@ -21,6 +23,7 @@ export function Layout() {
   const first = useRef(true);
 
   usePageMeta(metaFor(pathname));
+  const bar = pathname !== '/quote';
 
   useEffect(() => {
     if (first.current) {
@@ -38,7 +41,7 @@ export function Layout() {
   }, [pathname, hash, navType]);
 
   return (
-    <div className="site">
+    <div className={bar ? 'site has-bar' : 'site'}>
       <a href="#main" className="skip">
         Skip to content
       </a>
@@ -51,7 +54,7 @@ export function Layout() {
         </Suspense>
       </main>
       <SiteFooter />
-      <MobileBar />
+      {bar ? <MobileBar /> : null}
     </div>
   );
 }
