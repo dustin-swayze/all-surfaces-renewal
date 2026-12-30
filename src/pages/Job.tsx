@@ -26,6 +26,13 @@ function aspectFor(url: string): string {
   return width > height ? 'aspect-[4/3]' : 'aspect-[3/4]';
 }
 
+/** Wide screens: a tall photo is kept narrow enough to be seen whole below the header (11rem above it). */
+const FIT_HEIGHT: Record<string, string> = {
+  'aspect-[3/4]': 'lg:mx-auto lg:w-full lg:max-w-[calc((100svh_-_11rem)*0.75)]',
+  'aspect-[4/5]': 'lg:mx-auto lg:w-full lg:max-w-[calc((100svh_-_11rem)*0.8)]',
+  'aspect-square': 'lg:mx-auto lg:w-full lg:max-w-[calc(100svh_-_11rem)]',
+};
+
 /** The row api/job.ts put in the page, if it is this job. */
 function embeddedJob(id8: string): GalleryItem | null {
   const text = document.getElementById('job-data')?.textContent;
@@ -129,8 +136,14 @@ export function Job() {
       <Link to="/gallery" className="tap font-semibold text-[var(--brand)] underline">
         <span aria-hidden="true">←</span>&nbsp;All our work
       </Link>
-      <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-12">
-        <div>
+      {/* Phones: type and title, then the photo, then the rest, so a shared link says what it is on the
+          first screen. Wider screens: the photo on the left, all the words on the right. */}
+      <div className="mt-4 grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+        <div className="grid content-start gap-2 lg:col-start-2 lg:row-start-1 lg:pt-1">
+          <p className="tag">{job ? (TYPE_FOR_CATEGORY[job.category] ?? 'Other surface') : 'Our work'}</p>
+          <h1 className="text-[2rem] font-semibold leading-tight sm:text-5xl">{job ? job.title : 'One of our jobs'}</h1>
+        </div>
+        <div className={`lg:col-start-1 lg:row-span-2 lg:row-start-1 ${job ? (FIT_HEIGHT[aspectFor(job.afterImage)] ?? '') : ''}`}>
           {!job ? (
             <div className="aspect-[4/3] w-full rounded bg-[#e8e3d9]" />
           ) : job.beforeImage ? (
@@ -159,9 +172,7 @@ export function Job() {
           )}
         </div>
 
-        <div className="grid content-start gap-3">
-          <p className="tag">{job ? (TYPE_FOR_CATEGORY[job.category] ?? 'Other surface') : 'Our work'}</p>
-          <h1 className="text-[2.1rem] font-semibold sm:text-5xl">{job ? job.title : 'One of our jobs'}</h1>
+        <div className="grid content-start gap-3 lg:col-start-2 lg:row-start-2">
           {job?.description ? <p className="lead">{job.description}</p> : null}
           {job?.beforeImage ? <p className="ba-help">Drag or tap the photo, or use the arrow keys, to compare.</p> : null}
           {!job ? (
