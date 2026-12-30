@@ -7,6 +7,7 @@ import { answersTopics, OWNER_FACTS } from '../data/owner-facts';
 import { siteConfig, smsHref } from '../data/site';
 import { useReviews } from '../hooks/useReviews';
 import type { Review } from '../types';
+import { keepNames } from '../lib/keep-names';
 
 /** A five-star review short enough for the sidebar, preferring one about price or time. */
 function pickReview(reviews: Review[]): Review | undefined {
@@ -68,7 +69,7 @@ export function Quote() {
               </div>
               <div>
                 <dt className="font-semibold">Area</dt>
-                <dd>{siteConfig.serviceArea}</dd>
+                <dd>{keepNames(siteConfig.serviceArea)}</dd>
               </div>
             </dl>
           </div>

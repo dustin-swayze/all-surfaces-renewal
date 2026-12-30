@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { MENU, siteConfig } from '../../data/site';
+import { keepNames } from '../../lib/keep-names';
 
 /** Footer with the full NAP, identical on every page and in the JSON-LD (local SEO). */
 export function SiteFooter() {
@@ -8,7 +9,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-12 text-[0.95rem] sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <p className="font-serif text-xl text-white">{siteConfig.name}</p>
-          <p className="mt-2">{siteConfig.serviceArea}.</p>
+          <p className="mt-2">{keepNames(siteConfig.serviceArea)}.</p>
           <p className="mt-1">Johnson City, TN</p>
         </div>
         <div>

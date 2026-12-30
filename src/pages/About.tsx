@@ -5,6 +5,7 @@ import { OwnerNote } from '../components/site/OwnerNote';
 import { OWNER_FACTS } from '../data/owner-facts';
 import { smsHref, siteConfig } from '../data/site';
 import { imgAttrs } from '../lib/images';
+import { keepNames } from '../lib/keep-names';
 
 export function About() {
   return (
@@ -15,7 +16,7 @@ export function About() {
             A local refinishing trade, <span className="hl">{siteConfig.years} years</span> in
           </>
         }
-        lead={`${siteConfig.name} repairs and refinishes bathtubs, tile surrounds, sinks and countertops in homes across the Tri-Cities.`}
+        lead={keepNames(`${siteConfig.name} repairs and refinishes bathtubs, tile surrounds, sinks and countertops in homes across the Tri-Cities.`)}
       />
 
       <section className="mx-auto grid max-w-6xl gap-14 px-5 pb-16 md:grid-cols-[1fr_1.15fr]">

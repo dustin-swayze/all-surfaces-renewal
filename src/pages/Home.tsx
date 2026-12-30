@@ -12,6 +12,7 @@ import { useGalleryItems } from '../hooks/useGalleryItems';
 import { useReviews } from '../hooks/useReviews';
 import { jobPath } from '../lib/jobs';
 import type { GalleryItem } from '../types';
+import { keepNames } from '../lib/keep-names';
 
 const hero = job('bathtub-01');
 
@@ -152,7 +153,7 @@ export function Home() {
         <div className="card-overlap grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
           <div>
             <h2 id="area-h" className="text-3xl">
-              {siteConfig.serviceArea}
+              {keepNames(siteConfig.serviceArea)}
             </h2>
             <ul className="mt-5 flex flex-wrap gap-3">
               {TOWNS.map((t) => (

@@ -11,7 +11,7 @@ export function ServiceArea() {
       <PageIntro
         title={
           <>
-            Serving <span className="hl">the Tri-Cities</span> and the surrounding areas
+            Serving <span className="hl">the <span className="whitespace-nowrap">Tri-Cities</span></span> and the surrounding areas
           </>
         }
         lead="We come to your home in Johnson City, Kingsport, Bristol and nearby towns. Not sure if we come out your way? Call and ask."
