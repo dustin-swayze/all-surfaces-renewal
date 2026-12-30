@@ -61,14 +61,54 @@ check(rows.length === JOBS, `stub serves ${JOBS} jobs`, `${rows.length}`);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // The first 24, then "Show more jobs" adds 24 at a time. In the prerendered HTML: the first 24.
+  const PAGE = 24;
+  const raw = await (await fetch(`${BASE}/gallery`)).text();
+  const inHtml = (raw.match(/<li class="job" data-job=/g) || []).length;
+  check(inHtml === Math.min(JOBS, PAGE) && raw.includes('Show more jobs') === JOBS > PAGE, `prerendered gallery: the first ${PAGE} jobs and the button`, `${inHtml} jobs`);
   await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
-  await page.waitForFunction((n) => document.querySelectorAll('.job-grid > li').length === n, JOBS, { timeout: 15000 }).catch(() => {});
+  const cards = () => page.$$eval('.job-grid > li', (lis) => lis.length);
+  const more = page.locator('button', { hasText: 'Show more jobs' });
+  check((await cards()) === Math.min(JOBS, PAGE) && (await more.count()) === (JOBS > PAGE ? 1 : 0), `gallery shows the first ${PAGE}, then "Show more jobs"`, `${await cards()} cards`);
+  const status = await page.textContent('p[role="status"]');
+  check(new RegExp(`Showing ${Math.min(JOBS, PAGE)} of ${JOBS} projects`).test(status), 'status line: how many shown, of all of them', status.trim());
+  let clicks = 0;
+  while ((await more.count()) && clicks < 10) {
+    const before = await cards();
+    await more.click();
+    clicks++;
+    await page.waitForFunction((n) => document.querySelectorAll('.job-grid > li').length > n, before, { timeout: 5000 }).catch(() => {});
+    const now = await cards();
+    const focus = await page.evaluate(() => document.activeElement?.closest('.job')?.querySelector('.job-title-link')?.textContent?.trim() ?? document.activeElement?.tagName);
+    const show = new URL(page.url()).searchParams.get('show');
+    check(now === Math.min(JOBS, before + PAGE) && focus === rows[before].title.trim() && show === String(before + PAGE), `"Show more jobs" adds ${Math.min(PAGE, JOBS - before)}, focus on the first of them, address ?show=${before + PAGE}`, `${now} cards, focus "${focus}", show=${show}`);
+  }
+  check((await more.count()) === 0, 'no button once every job is shown');
   const titles = await page.$$eval('.job-grid > li', (lis) => lis.map((li) => li.querySelector('.job-title-link, h2, h3')?.textContent?.trim() || ''));
-  check(titles.length === JOBS, `gallery shows all ${JOBS}`, `${titles.length}`);
+  check(titles.length === JOBS, `then the gallery shows all ${JOBS}`, `${titles.length}`);
   check(titles[0] === rows[0].title.trim(), 'newest job first, as the inbox orders them', titles[0]);
   check(titles.at(-1) === rows.at(-1).title.trim(), 'the oldest job last', titles.at(-1));
-  const status = await page.textContent('p[role="status"]');
-  check(new RegExp(`Showing ${JOBS} of ${JOBS} projects`).test(status), 'status line counts them all', status.trim());
+
+  // Back from a job page past the first 24: the same jobs, at the same place.
+  if (JOBS > PAGE + 16) {
+    await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
+    await more.click();
+    const link = page.locator('.job-grid > li .job-title-link').nth(PAGE + 15);
+    const title = (await link.textContent()).trim();
+    await link.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -200));
+    await page.waitForTimeout(300);
+    const top = () => page.evaluate((t) => Math.round([...document.querySelectorAll('.job-title-link')].find((a) => a.textContent.trim() === t)?.getBoundingClientRect().top ?? -1), title);
+    const was = await top();
+    await link.click();
+    await page.waitForFunction((t) => document.querySelector('h1')?.textContent?.trim() === t, title, { timeout: 8000 }).catch(() => {});
+    await page.goBack();
+    await page.waitForFunction(() => location.pathname === '/gallery' && document.querySelector('.job-grid'), null, { timeout: 8000 });
+    await page.waitForTimeout(800);
+    const is = await top();
+    check(new URL(page.url()).searchParams.get('show') === String(2 * PAGE) && (await cards()) === Math.min(JOBS, 2 * PAGE) && Math.abs(is - was) <= 3, 'Back from a job page: the same jobs shown, at the same place', `?show=${new URL(page.url()).searchParams.get('show')}, ${await cards()} cards, title at ${was} then ${is} px`);
+    await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
+  }
 
   const chips = await page.$$eval('[aria-pressed]', (bs) => bs.map((b) => ({ text: b.textContent.replace(/\s+/g, ' ').trim(), pressed: b.getAttribute('aria-pressed') })));
   const byCat = rows.reduce((m, r) => ((m[r.category] = (m[r.category] || 0) + 1), m), {});
@@ -78,7 +118,9 @@ check(rows.length === JOBS, `stub serves ${JOBS} jobs`, `${rows.length}`);
     await page.waitForTimeout(250);
     const n = await page.$$eval('.job-grid > li', (lis) => lis.length);
     const want = Number(chip.text.match(/(\d+)\s*$/)?.[1]);
-    check(n === want, `filter "${chip.text}" shows its ${want}`, `${n}`);
+    const label = chip.text.replace(/\d+$/, '').replace(/[✓]/g, '').trim();
+    const cat = Object.keys(byCat).find((c) => byCat[c] === want);
+    check(n === Math.min(want, PAGE) && cat !== undefined, `filter "${label}" counts all its ${want} and shows ${Math.min(want, PAGE)}`, `${n}`);
   }
   await page.click('[aria-pressed]:first-child');
   await page.waitForTimeout(250);
@@ -106,12 +148,37 @@ check(rows.length === JOBS, `stub serves ${JOBS} jobs`, `${rows.length}`);
   check(/[?&]job=/.test(url), 'the address follows the open job', url.replace(BASE, ''));
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
+  const backTo = await page.evaluate(() => document.activeElement?.closest('.job')?.querySelector('.job-title-link')?.textContent?.trim() ?? null);
+  check(backTo === titles.at(-1).trim(), 'closing the big view on a job past those shown: its card is there, with focus', backTo);
   check(errors.length === 0, 'no script errors on the gallery', errors.slice(0, 3).join(' | '));
   if (SHOTS) {
     await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/g60-desktop-top.png` });
   }
+  await ctx.close();
+}
+// ------------------------------------------------------------ gallery: opened from a link with ?show= or ?type=
+{
+  // The page is prerendered without the address, so React first attaches to it as
+  // built and only then applies ?show= and ?type=. A mismatch shows as a React error.
+  const ctx = await context(DESKTOP);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const PAGE = 24;
+  const count = () => page.$$eval('.job-grid > li', (lis) => lis.length);
+  await page.goto(`${BASE}/gallery?show=${2 * PAGE}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  const many = await count();
+  check(many === Math.min(JOBS, 2 * PAGE), `a link with ?show=${2 * PAGE} opens on that many jobs`, `${many} cards`);
+  await page.goto(`${BASE}/gallery?type=bathtub`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  const pressed = ((await page.locator('button.chip[aria-pressed="true"]').textContent()) || '').trim();
+  const tubs = await count();
+  check(/Bathtubs/.test(pressed) && tubs > 0 && tubs <= PAGE, 'a link with ?type=bathtub opens on the Bathtubs filter', `${pressed}, ${tubs} cards`);
+  check(errors.length === 0, 'no script errors on links with ?show= or ?type= (the prerendered page attaches as built)', errors.slice(0, 3).join(' | '));
   await ctx.close();
 }
 

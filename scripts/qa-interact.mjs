@@ -118,6 +118,9 @@ const focused = (page) =>
   await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
   const visible = () => page.locator('.job:visible').count();
   const all = await visible();
+  const total = Number(((await page.textContent('p[role="status"]')) || '').match(/of (\d+) projects/)?.[1]);
+  const moreButton = await page.locator('button', { hasText: 'Show more jobs' }).count();
+  check('gallery: up to 24 jobs, every one shown and no "Show more jobs" (24 a time past that)', total > 24 ? all === 24 && moreButton === 1 : all === total && moreButton === 0, `${all} of ${total}, button ${moreButton}`);
   const chip = page.locator('button.chip', { hasText: 'Countertops' });
   await chip.click();
   await page.waitForTimeout(400);
@@ -377,6 +380,31 @@ if (process.env.DELETED_BASE && process.env.DELETED_JOB) {
   check('job page (deleted since the build): a real 404', res.status() === 404, `${res.status()}`);
   check('job page (deleted since the build): the 404 page stays, though the build still lists it', /isn.t here/.test(await h1(page)), await h1(page));
   check('no script errors (deleted job page)', besides404(errors).length === 0, besides404(errors).join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- Back from a job page
+{
+  // In the site to a job's page and Back again: the gallery comes back at the same place.
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
+  const links = page.locator('.job a.job-title-link');
+  const link = links.nth(Math.max(0, (await links.count()) - 3));
+  const title = ((await link.textContent()) || '').trim();
+  await link.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy({ top: -150, behavior: 'instant' }));
+  await page.waitForTimeout(300);
+  const top = () =>
+    page.evaluate((t) => Math.round([...document.querySelectorAll('.job a.job-title-link')].find((a) => a.textContent.trim() === t)?.getBoundingClientRect().top ?? -1), title);
+  const was = await top();
+  await link.click();
+  await page.waitForFunction((t) => document.querySelector('h1')?.textContent?.trim() === t, title, { timeout: 8000 }).catch(() => {});
+  await page.goBack();
+  await page.waitForFunction(() => location.pathname === '/gallery' && !!document.querySelector('.job-grid'), null, { timeout: 8000 });
+  await page.waitForTimeout(600);
+  const is = await top();
+  check('gallery: Back from a job page returns to the same place', was > 0 && Math.abs(is - was) <= 3, `"${title}" at ${was}, then ${is} px from the top`);
+  check('no script errors (gallery, Back)', besides404(errors).length === 0, errors.join(' | '));
   await ctx.close();
 }
 

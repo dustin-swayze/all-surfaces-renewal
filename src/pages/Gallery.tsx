@@ -1,19 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { BeforeAfter, fitFrame } from '../components/motion/BeforeAfter';
 import { JobCard } from '../components/gallery/JobCard';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
 import { altFor, CATEGORY_LABELS } from '../data/galleryItems';
 import { useGalleryItems } from '../hooks/useGalleryItems';
+import { useHydrating } from '../lib/hydration';
 import { imgAttrs } from '../lib/images';
 import { jobPath } from '../lib/jobs';
 import type { GalleryCategory, GalleryItem } from '../types';
 
 type Filter = 'all' | GalleryCategory;
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const CATEGORY_ORDER: GalleryCategory[] = ['bathtub', 'bathroom', 'countertop', 'sink', 'repair', 'other'];
 const LIGHTBOX_SIZES = '(min-width: 1024px) 700px, 94vw';
+/** Jobs shown at first, and added by each "Show more jobs". */
+const PAGE = 24;
+/** Enough whole pages to show the first `n` jobs. */
+const pagesFor = (n: number) => Math.max(PAGE, Math.ceil(n / PAGE) * PAGE);
 
 /** Frame proportions for the original photos (known sizes); dashboard photos size themselves on load. */
 function aspectFor(url: string): string {
@@ -41,7 +47,7 @@ function viewTransition(): ViewTransitionDoc['startViewTransition'] | null {
  * a router "replace" would count as a navigation, and the layout scrolls to
  * the top on those. The router's own history state is kept as it is.
  */
-function setUrl(change: { type?: string | null; job?: string | null }) {
+function setUrl(change: { type?: string | null; job?: string | null; show?: string | null }) {
   const url = new URL(window.location.href);
   for (const [key, value] of Object.entries(change)) {
     if (value === undefined) continue;
@@ -49,6 +55,24 @@ function setUrl(change: { type?: string | null; job?: string | null }) {
     else url.searchParams.set(key, value);
   }
   if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
+}
+
+/**
+ * The filter and how many jobs are shown, from the address (?type=sink&show=48).
+ * An unknown type is ignored, and a job named by ?job= is always among those shown.
+ */
+function fromUrl(items: GalleryItem[]): { filter: Filter; limit: number; jobId: string | null; wantsJob: boolean } {
+  const params = new URLSearchParams(window.location.search);
+  const type = params.get('type');
+  let filter: Filter = type && items.some((j) => j.category === type) ? (type as Filter) : 'all';
+  const wanted = params.get('job');
+  const job = wanted ? items.find((j) => j.id === wanted) : undefined;
+  if (job && filter !== 'all' && job.category !== filter) filter = 'all';
+  const list = filter === 'all' ? items : items.filter((j) => j.category === filter);
+  const show = Number(params.get('show'));
+  let limit = Number.isInteger(show) && show > PAGE ? pagesFor(show) : PAGE;
+  if (job) limit = Math.max(limit, pagesFor(list.indexOf(job) + 1));
+  return { filter, limit, jobId: job?.id ?? null, wantsJob: !!wanted };
 }
 
 /** The job's own page (made for sharing: its link preview shows the job), else the gallery with it open. */
@@ -73,11 +97,61 @@ function onScreen(el: Element | null | undefined) {
  * - Each card opens a <dialog> with the comparison slider; the photo block
  *   morphs out of its thumbnail (View Transitions), or the dialog fades in
  *   where those aren't supported. Reduced motion: it just opens.
- * Every job is in the prerendered HTML; nothing here needs JavaScript to be seen.
+ * - The first 24 jobs, then "Show more jobs" adds 24 at a time; the filters
+ *   count every job. The address keeps the filter and how many are shown
+ *   (?type=, ?show=), so Back from a job page returns to the same jobs at the
+ *   same place.
+ * The first 24 are in the prerendered HTML. Every job also has its own page in
+ * the sitemap, so search engines find the ones behind the button too.
  */
 export function Gallery() {
   const { items } = useGalleryItems();
-  const [filter, setFilter] = useState<Filter>('all');
+  // The first render matches the prerendered HTML; a gallery opened later (an in-site
+  // link, Back) starts from the address at once, so its first frame is the right one.
+  const hydrating = useHydrating();
+  const [start] = useState(() => (hydrating ? null : fromUrl(items)));
+  const [filter, setFilter] = useState<Filter>(start?.filter ?? 'all');
+  const [limit, setLimit] = useState(start?.limit ?? PAGE);
+  const { key } = useLocation();
+  const navType = useNavigationType();
+  const gridRef = useRef<HTMLUListElement>(null);
+
+  // Back from a job page returns to the same place. The browser's own restoring can
+  // run while the job page is still drawn (too short to scroll that far), so the
+  // gallery keeps its position for each history entry and puts it back itself.
+  useEffect(() => {
+    const store = `gallery-y:${key}`;
+    let frame = 0;
+    const save = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!gridRef.current?.isConnected) return; // on the way to another page
+        try {
+          sessionStorage.setItem(store, String(Math.round(window.scrollY)));
+        } catch {
+          // storage blocked: the browser's own restoring still applies
+        }
+      });
+    };
+    window.addEventListener('scroll', save, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', save);
+    };
+  }, [key]);
+  useIsoLayoutEffect(() => {
+    if (!start || navType !== 'POP') return; // only a gallery drawn again by Back or Forward
+    let y = 0;
+    try {
+      y = Number(sessionStorage.getItem(`gallery-y:${key}`)) || 0;
+    } catch {
+      return;
+    }
+    // A jump, not the site's smooth scrolling: gliding down 40 jobs would load every photo on the way.
+    if (y > 0) window.scrollTo({ top: y, behavior: 'instant' });
+    // Once, in the first frame: the jobs from the address are already drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [filtered, setFiltered] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState('');
@@ -92,24 +166,22 @@ export function Gallery() {
     [items],
   );
   const shown = filter === 'all' ? items : items.filter((j) => j.category === filter);
+  const visible = shown.slice(0, limit);
   const openIndex = openId ? shown.findIndex((j) => j.id === openId) : -1;
   const current: GalleryItem | null = openIndex >= 0 ? shown[openIndex] : null;
 
-  // On arrival, apply ?type= and ?job= (after hydration, so the prerendered
-  // HTML still matches). A job newer than the build may only exist in the live
-  // rows, so this tries again when they arrive.
+  // On arrival, apply ?type=, ?show= and ?job= (after hydration, so the
+  // prerendered HTML still matches). A job newer than the build may only exist in
+  // the live rows, so this tries again when they arrive.
   useEffect(() => {
     if (urlApplied.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const type = params.get('type');
-    const jobId = params.get('job');
-    if (type && items.some((j) => j.category === type)) setFilter(type as Filter);
-    if (jobId) {
-      const job = items.find((j) => j.id === jobId);
-      if (!job) return;
-      if (type && job.category !== type) setFilter('all');
+    const wanted = fromUrl(items);
+    setFilter(wanted.filter);
+    setLimit(wanted.limit);
+    if (wanted.wantsJob) {
+      if (!wanted.jobId) return;
       openFromUrl.current = true;
-      setOpenId(job.id);
+      setOpenId(wanted.jobId);
     }
     urlApplied.current = true;
   }, [items]);
@@ -147,11 +219,12 @@ export function Gallery() {
 
   function applyFilter(next: Filter) {
     if (next === filter) return;
-    setUrl({ type: next });
+    setUrl({ type: next, show: null });
     const vt = viewTransition();
     if (!vt) {
       setFiltered(true);
       setFilter(next);
+      setLimit(PAGE);
       return;
     }
     // Name each visible card so the transition can move it to its new place.
@@ -165,6 +238,7 @@ export function Gallery() {
       flushSync(() => {
         setFiltered(true);
         setFilter(next);
+        setLimit(PAGE);
       });
       document.querySelectorAll<HTMLElement>('.job[data-job]').forEach((li) => {
         if (!li.style.getPropertyValue('view-transition-name') && onScreen(li)) {
@@ -232,9 +306,26 @@ export function Gallery() {
     }).finished.finally(() => thumb.style.removeProperty('view-transition-name'));
   }
 
+  /** The next 24, with focus on the first of them, so the keyboard carries on from there. */
+  function showMore() {
+    const first = shown[limit];
+    const next = limit + PAGE;
+    flushSync(() => setLimit(next));
+    setUrl({ show: String(next) });
+    if (!first) return;
+    const card = document.querySelector(`.job[data-job="${CSS.escape(first.id)}"]`);
+    card?.querySelector<HTMLElement>('a.job-title-link, .job-open')?.focus();
+  }
+
   function step(dir: 1 | -1) {
     if (openIndex < 0 || shown.length < 2) return;
-    const next = shown[(openIndex + dir + shown.length) % shown.length];
+    const at = (openIndex + dir + shown.length) % shown.length;
+    const next = shown[at];
+    // Past the jobs shown: show its card too, for focus to return to when the big view closes.
+    if (at >= limit) {
+      setLimit(pagesFor(at + 1));
+      setUrl({ show: String(pagesFor(at + 1)) });
+    }
     setUrl({ job: next.id });
     setShareNote('');
     setOpenId(next.id);
@@ -269,12 +360,12 @@ export function Gallery() {
           })}
         </div>
         <p role="status" className="mt-4 text-sm text-[var(--muted)]">
-          Showing {shown.length} of {items.length} projects
+          Showing {visible.length} of {items.length} projects
           {filter === 'all' ? '' : `: ${CATEGORY_LABELS[filter]}`}
         </p>
 
-        <ul className="job-grid mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2" data-filtered={filtered ? '' : undefined}>
-          {shown.map((j, i) => (
+        <ul ref={gridRef} className="job-grid mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2" data-filtered={filtered ? '' : undefined}>
+          {visible.map((j, i) => (
             <li key={j.id} className="job" data-job={j.id}>
               <JobCard
                 job={j}
@@ -308,6 +399,16 @@ export function Gallery() {
             </li>
           ))}
         </ul>
+        {shown.length > limit ? (
+          <div className="mt-12 flex flex-col items-center gap-3">
+            <button type="button" className="btn btn-ghost text-[var(--brand)]" aria-describedby="more-count" onClick={showMore}>
+              Show more jobs
+            </button>
+            <p id="more-count" className="text-sm text-[var(--muted)]">
+              {limit} of {shown.length} shown
+            </p>
+          </div>
+        ) : null}
       </section>
 
       <dialog

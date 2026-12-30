@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useHydrating } from '../lib/hydration';
 import { selectRows, supabaseEnabled } from '../lib/supabase';
 import { galleryItems as staticItems } from '../data/galleryItems';
 import { snapshotGallery, type DbGalleryItem } from '../data/snapshot';
@@ -36,16 +37,22 @@ interface UseGalleryItemsResult {
   error: string | null;
 }
 
+/** The rows fetched last, so a page opened again (Back from a job page) starts from them. */
+let latest: GalleryItem[] | null = null;
+
 /**
  * Gallery items for allsurfacefix.com from Supabase (`gallery_items`, ordered
  * by `display_order`), the table the dswayze.dev dashboard writes to.
  *
  * Starts from the build-time snapshot (or the static photos when there is no
  * snapshot), identical on the server and in the browser, then refreshes from
- * Supabase after hydration. A failed or empty fetch keeps what is shown.
+ * Supabase after hydration. A failed or empty fetch keeps what is shown. A page
+ * mounted later starts from the rows fetched last, if any, so its first frame
+ * already lists the jobs approved since the build.
  */
 export function useGalleryItems(): UseGalleryItemsResult {
-  const [items, setItems] = useState<GalleryItem[]>(initialItems);
+  const hydrating = useHydrating();
+  const [items, setItems] = useState<GalleryItem[]>(() => (!hydrating && latest ? latest : initialItems));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,6 +66,7 @@ export function useGalleryItems(): UseGalleryItemsResult {
       .then((rows) => {
         const live = mapRows(rows);
         if (live.length === 0) return;
+        latest = live;
         setItems((prev) => (sameIds(prev, live) ? prev : live));
       })
       .catch((err: unknown) => {
