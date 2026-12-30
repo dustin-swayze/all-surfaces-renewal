@@ -51,8 +51,10 @@ export function ReviewRail({ reviews, label }: { reviews: Review[]; label: strin
     const el = scroller.current;
     if (!el) return;
     if ((dir < 0 && atStart) || (dir > 0 && atEnd)) return;
+    // A whole view at a time: as many cards as are fully showing (at least one).
     const card = el.querySelector('li');
-    const step = card ? card.getBoundingClientRect().width + 20 : el.clientWidth * 0.85;
+    const pitch = card ? card.getBoundingClientRect().width + 20 : 0;
+    const step = pitch ? Math.max(1, Math.floor((el.clientWidth + 20 - 8) / pitch + 0.05)) * pitch : el.clientWidth * 0.85;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollBy({ left: dir * step, behavior: reduce ? 'auto' : 'smooth' });
   }

@@ -980,8 +980,20 @@
   .rail > ul {
     display: grid;
     grid-auto-flow: column;
+    /* phones: one card and a glimpse of the next; wider screens: whole cards
+       only, so no review is ever cut off mid-sentence at the edge */
     grid-auto-columns: min(86%, 25rem);
     gap: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .rail > ul {
+      grid-auto-columns: calc((100% - 1.25rem) / 2);
+    }
+  }
+  @media (min-width: 1024px) {
+    .rail > ul {
+      grid-auto-columns: calc((100% - 2.5rem) / 3);
+    }
   }
   .rail > ul > li {
     scroll-snap-align: start;

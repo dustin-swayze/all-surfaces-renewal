@@ -25,7 +25,8 @@ export function reviewDate(iso?: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  // "May 2026" stays on one line (a no-break space between month and year).
+  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(' ', '\u00a0');
 }
 
 /** One approved review, exactly as the customer wrote it. */

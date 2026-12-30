@@ -221,6 +221,39 @@ let farJob = '';
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- review rail on Home
+for (const [w, want] of [[390, 1], [768, 2], [1440, 3]]) {
+  const { ctx, page, errors } = await newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1 });
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  const rail = page.locator('.rail');
+  await rail.scrollIntoViewIfNeeded();
+  const seen = () =>
+    rail.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const cards = [...el.querySelectorAll('li')].map((li) => li.getBoundingClientRect());
+      const vis = cards.map((r) => Math.min(r.right, box.right) - Math.max(r.left, box.left));
+      return {
+        total: cards.length,
+        whole: vis.filter((v, i) => v >= cards[i].width - 1).length,
+        part: vis.filter((v, i) => v > 1 && v < cards[i].width - 1).length,
+        first: cards.findIndex((r) => r.left >= box.left - 1),
+      };
+    });
+  const c = await seen();
+  if (want === 1) check(`review rail @${w}: one card and a glimpse of the next`, c.whole === 1 && c.part === 1, JSON.stringify(c));
+  else check(`review rail @${w}: ${want} whole cards, none cut off`, c.whole === want && c.part === 0, JSON.stringify(c));
+  if (want === 3) {
+    await page.locator('button[aria-label="Next reviews"]').click();
+    await page.waitForTimeout(900);
+    const after = await seen();
+    check('review rail: Next shows the next three', after.first === 3 && after.part === 0, JSON.stringify(after));
+    const atEnd = (await page.locator('button[aria-label="Next reviews"]').getAttribute('aria-disabled')) === 'true';
+    check('review rail: Next knows when it is at the end', atEnd === (after.total <= 6), `${after.total} reviews, at end: ${atEnd}`);
+  }
+  check(`no script errors (review rail @${w})`, errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 // ---------------------------------------------------------------- reduced motion
 {
   const { ctx, page } = await newPage({ reducedMotion: 'reduce' });
