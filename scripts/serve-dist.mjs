@@ -25,6 +25,19 @@
 // photo is on another site. STUB_DELETED=<id8,...> leaves jobs out, as if
 // deleted since the build; STUB_SUPABASE=down makes the read fail. Bucket
 // photos are answered with a local photo; nothing is fetched from outside.
+//
+// For measuring and for many jobs:
+// - A build made with VITE_SUPABASE_URL=http://localhost:<port> (made-up values,
+//   never a real .env) reads its reviews and gallery from /rest/v1 here, from the
+//   same rows, so the browser never reaches the real database either.
+// - STUB_ROWS=snapshot leaves the four test rows out (page-speed runs).
+// - STUB_JOBS=<n> adds test jobs ahead of the snapshot's, as the photo inbox adds
+//   them, until there are n (scripts/qa-many-jobs.mjs). Their photos keep the real
+//   bucket's address and are cut from local photos to the size in their names, at
+//   /__stub-bucket/<bucket path> for a browser test that routes them here.
+// - An older build being compared (main, in a scratch copy) can be served with
+//   this same script: regex rewrites like its "/((?!api(?:/|$)).*)" work, and only
+//   the /api handlers it has are loaded. /api answers are compressed like Vercel's.
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, relative, resolve, dirname, sep } from 'node:path';
@@ -60,8 +73,10 @@ const toRegex = (source) =>
 const headerRules = (vercel.headers || []).map((r) => ({ re: toRegex(r.source), headers: r.headers }));
 const redirects = (vercel.redirects || []).map((r) => ({ re: toRegex(r.source), ...r }));
 
-// Rewrites use ":name" segments, e.g. /gallery/:slug -> /api/job?slug=:slug.
+// Rewrites use ":name" segments, e.g. /gallery/:slug -> /api/job?slug=:slug, or one regex
+// source, as older vercel.json files do for a single-page app: /((?!api(?:/|$)).*) -> /index.html.
 const rewrites = (vercel.rewrites || []).map((r) => {
+  if (r.source.includes('(')) return { re: new RegExp(`^${r.source}$`), names: [], destination: r.destination };
   const names = [];
   const re = new RegExp(
     `^${r.source
@@ -106,30 +121,36 @@ const packed = new Map();
 
 function sendFile(req, res, file, status = 200) {
   const ext = extname(file).toLowerCase();
-  res.statusCode = status;
-  res.setHeader('Content-Type', TYPES[ext] || 'application/octet-stream');
   res.setHeader('Cache-Control', file.includes(`${join('dist', 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache');
-  let body = readFileSync(file);
-  if (COMPRESSIBLE.has(ext) && body.length > 1024) {
-    res.setHeader('Vary', 'Accept-Encoding');
-    const accept = String(req.headers['accept-encoding'] || '');
-    const enc = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : null;
-    if (enc) {
-      const key = `${enc}:${file}:${statSync(file).mtimeMs}`;
-      let out = packed.get(key);
-      if (!out) {
-        out =
-          enc === 'br'
-            ? brotliCompressSync(body, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: body.length } })
-            : gzipSync(body, { level: 9 });
-        packed.set(key, out);
-      }
-      res.setHeader('Content-Encoding', enc);
-      body = out;
-    }
+  sendBody(req, res, status, TYPES[ext] || 'application/octet-stream', readFileSync(file), COMPRESSIBLE.has(ext), `${file}:${statSync(file).mtimeMs}`);
+}
+
+/** Send a body, compressed when it is text over 1 KB and the browser accepts it. `cacheKey` keeps the packed copy. */
+function sendBody(req, res, status, type, body, compressible, cacheKey) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', type);
+  const out = pack(req, res, body, compressible, cacheKey);
+  res.setHeader('Content-Length', out.length);
+  res.end(out);
+}
+
+function pack(req, res, body, compressible, cacheKey) {
+  if (!compressible || body.length <= 1024) return body;
+  res.setHeader('Vary', 'Accept-Encoding');
+  const accept = String(req.headers['accept-encoding'] || '');
+  const enc = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : null;
+  if (!enc) return body;
+  const key = cacheKey && `${enc}:${cacheKey}`;
+  let out = key && packed.get(key);
+  if (!out) {
+    out =
+      enc === 'br'
+        ? brotliCompressSync(body, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: body.length } })
+        : gzipSync(body, { level: 9 });
+    if (key) packed.set(key, out);
   }
-  res.setHeader('Content-Length', body.length);
-  res.end(body);
+  res.setHeader('Content-Encoding', enc);
+  return out;
 }
 
 // Vercel serves files case-sensitively (/Services is a 404), but Windows and
@@ -149,7 +170,7 @@ function fileFor(path) {
   const candidate = join(dist, safe);
   if (!candidate.startsWith(dist)) return null;
   if (path === '/') return join(dist, 'index.html');
-  if (existsExact(candidate) && statSync(candidate).isFile() && !candidate.endsWith('.html')) return candidate;
+  if (existsExact(candidate) && statSync(candidate).isFile() && !(vercel.cleanUrls && candidate.endsWith('.html'))) return candidate;
   if (vercel.cleanUrls && existsExact(`${candidate}.html`)) return `${candidate}.html`;
   return null;
 }
@@ -159,8 +180,10 @@ let handlers = null;
 async function loadHandlers() {
   const { build } = await import('esbuild');
   const outdir = join(root, 'node_modules', '.cache', `api-stub-${port}`); // one per server, so two can start at once
+  // Only the handlers this checkout has (an older build being compared may have fewer).
+  const names = ['submit-quote', 'submit-review', 'job', 'job-image'].filter((name) => existsSync(join(root, 'api', `${name}.ts`)));
   await build({
-    entryPoints: ['submit-quote', 'submit-review', 'job', 'job-image'].map((name) => join(root, 'api', `${name}.ts`)),
+    entryPoints: names.map((name) => join(root, 'api', `${name}.ts`)),
     outdir,
     bundle: true,
     platform: 'node',
@@ -225,12 +248,8 @@ async function loadHandlers() {
     }
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
-  handlers = {
-    '/api/submit-quote': (await import(pathToFileURL(join(outdir, 'submit-quote.js')).href)).default,
-    '/api/submit-review': (await import(pathToFileURL(join(outdir, 'submit-review.js')).href)).default,
-    '/api/job': (await import(pathToFileURL(join(outdir, 'job.js')).href)).default,
-    '/api/job-image': (await import(pathToFileURL(join(outdir, 'job-image.js')).href)).default,
-  };
+  handlers = {};
+  for (const name of names) handlers[`/api/${name}`] = (await import(pathToFileURL(join(outdir, `${name}.js`)).href)).default;
 }
 
 // ---------------------------------------------------------------- gallery_items (stub)
@@ -269,17 +288,87 @@ const STUB_JOB_ROWS = [
   },
 ];
 
-function stubRows() {
+function snapshotData() {
   const snapFile = join(root, 'src', 'data', 'generated', 'snapshot.json');
-  const snapshot = existsSync(snapFile) ? JSON.parse(readFileSync(snapFile, 'utf8')).gallery ?? [] : [];
+  return existsSync(snapFile) ? JSON.parse(readFileSync(snapFile, 'utf8')) : {};
+}
+
+/**
+ * The gallery rows: the snapshot, plus the test rows unless STUB_ROWS=snapshot (used when
+ * measuring). STUB_JOBS=<n> first adds jobs as the photo inbox would, ahead of the rest, until
+ * there are n (see emailedRows).
+ */
+function stubRows() {
+  const snapshot = snapshotData().gallery ?? [];
+  const emailed = emailedRows(Number(process.env.STUB_JOBS || 0) - snapshot.length);
+  const extra = process.env.STUB_ROWS === 'snapshot' ? [] : STUB_JOB_ROWS;
   const deleted = (process.env.STUB_DELETED || '').split(',').filter(Boolean);
-  return [...snapshot, ...STUB_JOB_ROWS].filter((r) => !deleted.some((d) => String(r.id).startsWith(d)));
+  return [...emailed, ...snapshot, ...extra].filter((r) => !deleted.some((d) => String(r.id).startsWith(d)));
+}
+
+// Test jobs as photos by email will add them: newest first, every type, photos of every
+// shape a phone sends (portrait, landscape, square, very tall, very wide, one pixel off),
+// every third job with no before photo, one pair whose two photos differ in shape, titles
+// from short to long, some captions. Named like the inbox's v2 uploads, in the real bucket's
+// address (so the job pages accept them); their photos are answered by stubPhoto below.
+const SHAPES = [[1200, 1600], [1600, 1200], [1600, 1600], [900, 1600], [1600, 900], [1199, 1600]];
+const TYPES_OF_WORK = ['bathtub', 'bathroom', 'countertop', 'sink', 'repair', 'other'];
+const TEST_TITLES = [
+  'tub refinished white',
+  'tile surround and tub, one finish',
+  'kitchen counters resurfaced',
+  'double sink, chips repaired',
+  'chip repaired near the drain',
+  'fiberglass shower pan',
+  'whole bathroom: tub, tile surround, vanity top and the sink, all refinished to match in one visit',
+];
+function emailedRows(count) {
+  const bucket = `${process.env.SUPABASE_URL}/storage/v1/object/public/asr-gallery/v2`;
+  return Array.from({ length: Math.max(0, count) }, (_, i) => {
+    const n = count - i; // the newest (highest number) first
+    const category = TYPES_OF_WORK[n % TYPES_OF_WORK.length];
+    const [w, h] = SHAPES[n % SHAPES.length];
+    const [bw, bh] = n % 7 === 0 ? [h, w] : [w, h];
+    const batch = (0xe0000000 + n).toString(16);
+    return {
+      id: `${batch}-0000-4000-8000-${String(n).padStart(12, '0')}`,
+      title: `Test ${n}: ${TEST_TITLES[n % TEST_TITLES.length]}`,
+      category,
+      description: n % 2 ? null : n % 5 === 0 ? `Test caption ${n}. ${'A longer caption, as an owner might write one. '.repeat(4).trim()}` : `Test caption ${n}.`,
+      before_image_url: n % 3 === 0 ? null : `${bucket}/${category}/${batch}-2-before-${bw}x${bh}.jpg`,
+      after_image_url: `${bucket}/${category}/${batch}-1-after-${w}x${h}.jpg`,
+    };
+  });
+}
+
+/** A test job's photo (or one of its .webp copies), cut from a local photo to the size in its name. */
+const stubPhotos = new Map();
+async function stubPhoto(pathname) {
+  const m = /\/asr-gallery\/v2\/[a-z]+\/([0-9a-f]{8})-(\d)-(after|before)-(\d+)x(\d+)(?:-(\d+)\.webp|\.jpg)$/.exec(pathname);
+  if (!m) return null;
+  if (!stubPhotos.has(pathname)) {
+    const { default: sharp } = await import('sharp');
+    const [, batch, , role, w, h, copy] = m;
+    const sources = readdirSync(join(dist, 'images', 'gallery')).filter((f) => f.endsWith(`-${role === 'before' ? 'before' : 'after'}.jpg`)).sort();
+    const source = join(dist, 'images', 'gallery', sources[parseInt(batch, 16) % sources.length]);
+    const label = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect x="24" y="${h - 96}" width="420" height="72" fill="#000" opacity=".7"/>` +
+        `<text x="44" y="${h - 48}" font-family="Arial" font-size="34" fill="#fff">Test photo ${w}x${h}</text></svg>`,
+    );
+    let img = sharp(source).resize(Number(w), Number(h), { fit: 'cover' }).composite([{ input: label }]);
+    if (copy) img = sharp(await img.jpeg().toBuffer()).resize(Number(copy)).webp({ quality: 75 });
+    else img = img.jpeg({ quality: 80, mozjpeg: true });
+    stubPhotos.set(pathname, { body: await img.toBuffer(), type: copy ? 'image/webp' : 'image/jpeg' });
+  }
+  return stubPhotos.get(pathname);
 }
 
 async function stubSupabase(u, init) {
   const reply = (status, data, type = 'application/json') =>
     new Response(type === 'application/json' ? JSON.stringify(data) : data, { status, headers: { 'Content-Type': type } });
   if (u.pathname.startsWith('/storage/v1/object/public/asr-gallery/')) {
+    const test = await stubPhoto(u.pathname);
+    if (test) return new Response(test.body, { status: 200, headers: { 'Content-Type': test.type } });
     // A bucket photo: answer with one of the local photos, picked by its name.
     const photos = readdirSync(join(dist, 'images', 'gallery')).filter((f) => f.endsWith('.jpg')).sort();
     const pick = photos[[...u.pathname].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % photos.length];
@@ -290,13 +379,15 @@ async function stubSupabase(u, init) {
   const keyOk = headers.get('apikey') === 'local-stub-anon-key' && headers.get('authorization') === 'Bearer local-stub-anon-key';
   console.log(`[api stub] read ${u.pathname}${u.search.replace(/select=[^&]*&?/, '')} (public key ${keyOk ? 'ok' : 'MISSING'})`);
   if (process.env.STUB_SUPABASE === 'down') return reply(503, { message: 'stub outage' });
-  if (u.pathname !== '/rest/v1/gallery_items') return reply(404, { message: 'not stubbed' });
-  let rows = stubRows();
+  const table = { '/rest/v1/gallery_items': stubRows, '/rest/v1/reviews': () => snapshotData().reviews ?? [] }[u.pathname];
+  if (!table) return reply(404, { message: 'not stubbed' });
+  let rows = table();
   for (const [key, value] of u.searchParams) {
     const [op, ...rest] = value.split('.');
     const arg = rest.join('.');
     if (key === 'select' || key === 'limit' || key === 'order') continue;
     if (key === 'site') rows = op === 'eq' && arg === 'allsurfacefix.com' ? rows : [];
+    else if (key === 'approved') rows = op === 'eq' && arg === 'true' ? rows : []; // the snapshot holds approved reviews only
     else if (key === 'id' && op === 'gte') rows = rows.filter((r) => String(r.id).toLowerCase() >= arg);
     else if (key === 'id' && op === 'lte') rows = rows.filter((r) => String(r.id).toLowerCase() <= arg);
     else if (key === 'id' && op === 'eq') rows = rows.filter((r) => String(r.id) === arg);
@@ -343,6 +434,15 @@ async function runApi(req, res, path) {
     res.end(JSON.stringify(obj));
     return res;
   };
+  // Vercel's CDN compresses function answers too (the job pages' HTML).
+  const end = res.end.bind(res);
+  res.end = (chunk, ...rest) => {
+    if (chunk == null || typeof chunk === 'function' || res.headersSent) return end(chunk, ...rest);
+    const text = /^(text\/|application\/(json|xml))/.test(String(res.getHeader('Content-Type') || ''));
+    const out = pack(req, res, Buffer.from(chunk), text);
+    res.setHeader('Content-Length', out.length);
+    return end(out);
+  };
   await handler(req, res);
   console.log(`[api stub] ${req.method} ${path} -> ${res.statusCode}`);
 }
@@ -355,6 +455,20 @@ const server = createServer(async (req, res) => {
     applyHeaders(res, path);
 
     if (path.startsWith('/api/')) return await runApi(req, res, path);
+    // A build made with VITE_SUPABASE_URL=http://localhost:<port> reads its data here, from the
+    // same rows the job pages get, so nothing leaves this machine (used to measure page speed).
+    if (apiMode === 'stub' && path.startsWith('/rest/v1/') && req.method === 'GET') {
+      const answer = await stubSupabase(url, { headers: req.headers });
+      res.setHeader('Cache-Control', 'no-store');
+      return sendBody(req, res, answer.status, answer.headers.get('content-type') || 'application/json', Buffer.from(await answer.arrayBuffer()), true);
+    }
+    // The test jobs' photos, for a browser test that routes the bucket's address here.
+    if (apiMode === 'stub' && path.startsWith('/__stub-bucket/')) {
+      const photo = await stubPhoto(path.slice('/__stub-bucket'.length));
+      if (!photo) return sendBody(req, res, 404, 'text/plain', Buffer.from('not a test photo'), false);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return sendBody(req, res, 200, photo.type, photo.body, false);
+    }
 
     for (const r of redirects) {
       if (r.re.test(path)) {

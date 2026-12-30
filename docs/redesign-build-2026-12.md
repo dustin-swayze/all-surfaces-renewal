@@ -175,6 +175,33 @@ Two caveats:
 - Each figure is the median of two cold loads on one machine. Expect ±100 ms of noise.
 - The local server applies brotli at maximum quality; Vercel's exact level may differ slightly.
 
+### Round 3 (2026-12-30): both builds local, served the same way
+
+Rounds 1 and 2 timed the live site over the internet against a local build, which is not like for like. This round replaces them:
+- `main` (c7ebd24, the live site's code) is built in a scratch copy, and both builds are served by `scripts/serve-dist.mjs --api=stub`: one server, one machine, the same throttling as above.
+- Both are built with made-up Supabase values pointing at their own local server, which answers the data reads from the same snapshot (17 jobs, 6 reviews). Nothing comes from the real database.
+- Three cold loads per page, medians. Re-run with `scripts/phone-speed.mjs`.
+
+| Page | main: main content on screen · transfer · requests | this branch | CLS |
+|---|---|---|---|
+| Home | 1.26 s · 123 KB · 6 | 0.92 s · 168 KB · 23 | 0 → 0 |
+| Gallery | 4.55 s · 1,984 KB · 15 | 0.88 s · 209 KB · 25 | 0 → 0 |
+| Job page | (no such page) | 1.13 s · 112 KB · 15 | 0 |
+| Quote | 1.20 s · 119 KB · 4 | 0.86 s · 89 KB · 12 | 0 → 0 |
+
+"Main content on screen" is LCP.
+- Fixed in this round:
+  - The gallery's first job was lazy-loaded (1.21 → 0.88 s, now at first paint).
+  - The job page's photo waited for the scripts (1.27 → 1.13 s), fixed with a preload in the head the function fills.
+- Home transfers 45 KB more than main: main showed no photos on its first screen, while the branch shows the before/after slider and the first jobs.
+- Home and quote already show their main content at first paint. Blocking every script moves first paint only 0.08 s (home) and 0.16 s (quote), so the 52 KB script is not what holds them up.
+- On the job page, the 0.35 s left after first paint is the script drawing the slider. Removing it would mean rendering the page's body in the function.
+- Runs differ by about ±0.05 s.
+- With 60 jobs (`STUB_JOBS=60`, checked by `scripts/qa-many-jobs.mjs`):
+  - The gallery transfers 187 KB in 23 requests on first load, against 209 KB in 25 with 17 jobs.
+  - Its compressed HTML grows from 5.9 to 8.5 KB and the data chunk from 3.4 to 4.3 KB; photos still load as you scroll.
+  - Timings with test jobs are not comparable, because their photos are answered outside the slow-line simulation.
+
 ## Review page for the owner (round 3)
 
 `docs/review/` holds a review page the owner can open on a phone without a Vercel login. It is published to the owner as a private Claude artifact.
