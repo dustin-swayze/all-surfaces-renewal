@@ -1094,10 +1094,13 @@
     border-radius: 3px;
     pointer-events: none;
   }
+  /* The browser's own max-height for a modal dialog stays: it keeps the whole viewer,
+     its Close button included, inside a short phone screen, and the viewer scrolls
+     inside itself when a tall photo pair needs more room. */
   .lightbox {
     width: min(94vw, 64rem);
     max-width: none;
-    max-height: none;
+    overscroll-behavior: contain;
     padding: 0;
     border: 0;
     border-radius: 6px;
@@ -1107,6 +1110,10 @@
   }
   .lightbox::backdrop {
     background: rgba(10, 18, 30, 0.78);
+  }
+  /* While the viewer is open, a swipe moves the viewer, never the page behind it. */
+  html:has(.lightbox[open]) {
+    overflow: hidden;
   }
   .lightbox-inner {
     display: grid;

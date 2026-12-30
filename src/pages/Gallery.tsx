@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, useLocation, useNavigationType } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { BeforeAfter, fitFrame } from '../components/motion/BeforeAfter';
 import { JobCard } from '../components/gallery/JobCard';
 import { PageIntro } from '../components/site/PageIntro';
@@ -13,7 +13,6 @@ import { jobPath } from '../lib/jobs';
 import type { GalleryCategory, GalleryItem } from '../types';
 
 type Filter = 'all' | GalleryCategory;
-const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const CATEGORY_ORDER: GalleryCategory[] = ['bathtub', 'bathroom', 'countertop', 'sink', 'repair', 'other'];
 const LIGHTBOX_SIZES = '(min-width: 1024px) 700px, 94vw';
 /** Jobs shown at first, and added by each "Show more jobs". */
@@ -105,6 +104,13 @@ function onScreen(el: Element | null | undefined) {
  * the sitemap, so search engines find the ones behind the button too.
  */
 export function Gallery() {
+  // A link to the gallery while it is open ("Our work", a service's jobs) starts it
+  // afresh from the new address, so a filter left on is cleared.
+  const { key } = useLocation();
+  return <GalleryPage key={key} />;
+}
+
+function GalleryPage() {
   const { items } = useGalleryItems();
   // The first render matches the prerendered HTML; a gallery opened later (an in-site
   // link, Back) starts from the address at once, so its first frame is the right one.
@@ -112,52 +118,14 @@ export function Gallery() {
   const [start] = useState(() => (hydrating ? null : fromUrl(items)));
   const [filter, setFilter] = useState<Filter>(start?.filter ?? 'all');
   const [limit, setLimit] = useState(start?.limit ?? PAGE);
-  const { key } = useLocation();
-  const navType = useNavigationType();
-  const gridRef = useRef<HTMLUListElement>(null);
-
-  // Back from a job page returns to the same place. The browser's own restoring can
-  // run while the job page is still drawn (too short to scroll that far), so the
-  // gallery keeps its position for each history entry and puts it back itself.
-  useEffect(() => {
-    const store = `gallery-y:${key}`;
-    let frame = 0;
-    const save = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (!gridRef.current?.isConnected) return; // on the way to another page
-        try {
-          sessionStorage.setItem(store, String(Math.round(window.scrollY)));
-        } catch {
-          // storage blocked: the browser's own restoring still applies
-        }
-      });
-    };
-    window.addEventListener('scroll', save, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', save);
-    };
-  }, [key]);
-  useIsoLayoutEffect(() => {
-    if (!start || navType !== 'POP') return; // only a gallery drawn again by Back or Forward
-    let y = 0;
-    try {
-      y = Number(sessionStorage.getItem(`gallery-y:${key}`)) || 0;
-    } catch {
-      return;
-    }
-    // A jump, not the site's smooth scrolling: gliding down 40 jobs would load every photo on the way.
-    if (y > 0) window.scrollTo({ top: y, behavior: 'instant' });
-    // Once, in the first frame: the jobs from the address are already drawn.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const [filtered, setFiltered] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const urlApplied = useRef(false);
   const openFromUrl = useRef(false);
+  // Set while the open viewer has its own history entry (see open()).
+  const pushed = useRef(false);
   const mediaRefs = useRef(new Map<string, HTMLDivElement>());
   const openerRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -253,10 +221,30 @@ export function Gallery() {
     return dialog.querySelector<HTMLElement>('.ba-frame, .photo');
   }
 
+  // Back closes the viewer and stays on the gallery: opening it adds a history entry
+  // (the router's state copied, so the router sees no new page), and leaving that
+  // entry, by Back or by Close, closes the viewer.
+  useEffect(() => {
+    const onPop = () => {
+      if (!pushed.current || new URLSearchParams(window.location.search).has('job')) return;
+      pushed.current = false;
+      close();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  });
+
   function open(job: GalleryItem) {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    setUrl({ job: job.id });
+    if (dialog.open) {
+      setUrl({ job: job.id });
+    } else {
+      const url = new URL(window.location.href);
+      url.searchParams.set('job', job.id);
+      window.history.pushState(window.history.state, '', url);
+      pushed.current = true;
+    }
     setShareNote('');
     const show = () => {
       flushSync(() => setOpenId(job.id));
@@ -283,8 +271,12 @@ export function Gallery() {
   function close() {
     const dialog = dialogRef.current;
     if (!dialog || !dialog.open) return;
+    if (pushed.current) {
+      window.history.back(); // the popstate listener above then closes it
+      return;
+    }
     const id = openId;
-    setUrl({ job: null });
+    setUrl({ job: null, show: limit > PAGE ? String(limit) : null });
     const opener = id ? openerRefs.current.get(id) : undefined;
     const finish = () => {
       dialog.close();
@@ -364,7 +356,7 @@ export function Gallery() {
           {filter === 'all' ? '' : `: ${CATEGORY_LABELS[filter]}`}
         </p>
 
-        <ul ref={gridRef} className="job-grid mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2" data-filtered={filtered ? '' : undefined}>
+        <ul className="job-grid mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2" data-filtered={filtered ? '' : undefined}>
           {visible.map((j, i) => (
             <li key={j.id} className="job" data-job={j.id}>
               <JobCard

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { MENU, NAV, siteConfig } from '../../data/site';
 
@@ -15,6 +15,12 @@ export function SiteHeader() {
   useEffect(() => {
     if (menu.current) menu.current.open = false;
   }, [pathname]);
+
+  // A link to the page already open doesn't change the address, so the menu closes
+  // on the tap itself as well.
+  function onMenuClick(e: MouseEvent<HTMLElement>) {
+    if (menu.current && (e.target as HTMLElement).closest('a')) menu.current.open = false;
+  }
 
   function onMenuKey(e: KeyboardEvent<HTMLDetailsElement>) {
     if (e.key === 'Escape' && menu.current?.open) {
@@ -62,7 +68,7 @@ export function SiteHeader() {
               <span className="when-closed">Menu</span>
               <span className="when-open">Close</span>
             </summary>
-            <nav aria-label="Main" className="menu-panel">
+            <nav aria-label="Main" className="menu-panel" onClick={onMenuClick}>
               <ul>
                 <li>
                   <NavLink to="/" end>

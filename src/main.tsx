@@ -49,4 +49,20 @@ async function start() {
   else createRoot(container).render(app);
 }
 
+// A page's code that won't load (the site was updated since this tab opened, or the
+// signal dropped) gets one fresh reload; if it fails again, the page says so instead
+// (see PageLoadBoundary in the layout).
+window.addEventListener('vite:preloadError', (event) => {
+  let last = 0;
+  try {
+    last = Number(sessionStorage.getItem('reloaded-at')) || 0;
+  } catch {
+    return;
+  }
+  if (Date.now() - last < 10_000) return;
+  event.preventDefault();
+  sessionStorage.setItem('reloaded-at', String(Date.now()));
+  window.location.reload();
+});
+
 void start();

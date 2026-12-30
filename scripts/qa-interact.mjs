@@ -503,11 +503,216 @@ for (const [w, want] of [[390, 1], [768, 2], [1440, 3]]) {
   check('phone bar: on Home, not on the quote page, with no empty room kept for it there', onQuote === 0 && onHome === 1 && room === '0px', `quote ${onQuote}, home ${onHome}, room ${room}`);
   await page.locator('.mobile-bar a', { hasText: 'Get a quote' }).click();
   await page.waitForURL('**/quote');
+  // The page before stays on screen until the quote page's code has arrived.
+  await page.waitForSelector('textarea[name="description"]');
   const gone = await page.locator('.mobile-bar').count();
   await page.goBack();
   await page.waitForURL(`${BASE}/`);
   const back = await page.locator('.mobile-bar').count();
   check('phone bar: leaves when the quote page opens in the site, and comes back after', gone === 0 && back === 1, `${gone}, ${back}`);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- photo viewer on short screens
+for (const [w, h] of [[390, 664], [375, 553], [320, 568], [844, 390]]) {
+  const { ctx, page, errors } = await newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  if (w === 390) await page.goto(`${BASE}/services`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
+  // The tallest pair of real photos.
+  const card = page.locator('.job', { hasText: 'Green tub and surround' }).first();
+  await card.scrollIntoViewIfNeeded();
+  await card.locator('.job-open').first().click();
+  await page.waitForSelector('dialog[open]');
+  await page.waitForTimeout(700);
+  const closeBtn = page.locator('dialog[open] button', { hasText: /^Close$/ });
+  const box = await closeBtn.boundingBox();
+  check(`viewer at ${w}x${h}: Close is on screen`, !!box && box.y >= 0 && box.y + box.height <= h, box ? `top ${Math.round(box.y)} px` : 'no box');
+  const y = await page.evaluate(() => Math.round(scrollY));
+  await page.mouse.move(4, Math.round(h / 2));
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(300);
+  check(`viewer at ${w}x${h}: a swipe doesn't move the page behind it`, (await page.evaluate(() => Math.round(scrollY))) === y);
+  if (w === 390) {
+    await page.goBack();
+    await page.waitForTimeout(700);
+    const url = new URL(page.url());
+    check('viewer: Back closes it and stays on the gallery', (await page.locator('dialog[open]').count()) === 0 && url.pathname === '/gallery' && !url.searchParams.has('job'), page.url());
+    await card.locator('.job-open').first().click();
+    await page.waitForSelector('dialog[open]');
+    await page.waitForTimeout(500);
+    await closeBtn.click();
+    await page.waitForTimeout(700);
+    check('viewer: Close shuts it and takes the job out of the address', (await page.locator('dialog[open]').count()) === 0 && !new URL(page.url()).searchParams.has('job'), page.url());
+    await page.goBack();
+    await page.waitForTimeout(700);
+    check('viewer: after Close, Back leaves the gallery (no step left behind)', new URL(page.url()).pathname === '/services', page.url());
+  }
+  check(`no script errors (viewer at ${w}x${h})`, errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- a page whose code doesn't arrive
+{
+  // As if the signal dropped, or the site was updated and the old files are gone, right
+  // after a reload that didn't help: the page says so instead of going blank.
+  const { ctx, page } = await newPage();
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await page.route(/\/assets\/Services-[^/]+\.js$/, (route) => route.abort());
+  await page.evaluate(() => sessionStorage.setItem('reloaded-at', String(Date.now())));
+  await page.locator('a[href="/services"]:visible').first().click();
+  await page.waitForTimeout(1500);
+  const text = ((await page.locator('main').textContent()) || '').replace(/\s+/g, ' ');
+  check(
+    "a page that doesn't load says so, with the phone number and Load again",
+    /didn.t load/.test(text) && /863-7041/.test(text) && (await page.locator('main button', { hasText: 'Load again' }).count()) === 1,
+    text.trim().slice(0, 90),
+  );
+  check('and the header and footer are still there', (await page.locator('header.site-header').count()) === 1 && (await page.locator('footer').count()) > 0);
+  await ctx.close();
+}
+{
+  // The first time, the site loads itself again once, with the new files.
+  const { ctx, page } = await newPage();
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  let tries = 0;
+  await page.route(/\/assets\/Services-[^/]+\.js$/, (route) => (tries++ === 0 ? route.abort() : route.continue()));
+  const reloaded = page.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
+  await page.locator('a[href="/services"]:visible').first().click();
+  const again = await reloaded;
+  await page.waitForLoadState('networkidle');
+  check('a page whose code failed once is loaded again by itself, and shows', again && new URL(page.url()).pathname === '/services' && !/didn.t load/.test((await page.locator('main').textContent()) || ''), `${again} ${page.url()}`);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- quote: a link's service, then a reload
+{
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
+  const opts = await page.locator('select[name="service"] option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+  await page.goto(`${BASE}/quote?service=${opts[0]}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  check('quote link: ?service= picks that service, then leaves the address', (await page.inputValue('select[name="service"]')) === opts[0] && !new URL(page.url()).searchParams.has('service'), page.url());
+  await page.selectOption('select[name="service"]', opts[1]);
+  await page.fill('textarea[name="description"]', 'Test only: a draft kept for the tab.');
+  await page.waitForTimeout(500);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(500);
+  check("quote link: after a reload, the customer's own choice stays", (await page.inputValue('select[name="service"]')) === opts[1], await page.inputValue('select[name="service"]'));
+  check('no script errors (quote link)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- forms: "thank you" only when it arrived
+{
+  const { ctx, page } = await newPage();
+  // As if no delivery route took the request (the stub's own routes all accept).
+  await page.route('**/api/submit-quote', (route) =>
+    route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: "Your request didn't reach us." }) }),
+  );
+  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
+  const service = page.locator('select[name="service"]');
+  const opts = await service.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+  await service.selectOption(opts[0]);
+  await page.fill('textarea[name="description"]', 'Test only: nothing should be sent.');
+  await page.locator('button', { hasText: /^Continue$/ }).click();
+  await page.waitForTimeout(300);
+  await page.fill('input[name="name"]', 'Test Person');
+  await page.fill('input[name="phone"]', '423-555-0100');
+  await page.fill('input[name="email"]', 'test@example.com');
+  await page.fill('input[name="city"]', 'Johnson City');
+  await page.locator('input[name="contact"]').first().check();
+  await page.locator('button[type="submit"]', { hasText: 'Send my request' }).click();
+  await page.waitForTimeout(1000);
+  const text = ((await page.locator('main').textContent()) || '').replace(/\s+/g, ' ');
+  check('quote not delivered: no thank-you; it says so, with the phone number', !/Thanks, Test/.test(text) && /didn.t reach us/.test(text) && /863-7041/.test(text), text.slice(0, 120));
+  check('quote not delivered: what was typed is kept', (await page.inputValue('input[name="name"]')) === 'Test Person' && (await page.inputValue('input[name="phone"]')) === '423-555-0100');
+  await ctx.close();
+}
+{
+  const { ctx, page } = await newPage();
+  await page.route('**/api/submit-review', (route) =>
+    route.fulfill({
+      status: 429,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'Too many reviews were sent from this connection just now. Please wait a few minutes.' }),
+    }),
+  );
+  await page.goto(`${BASE}/leave-review`, { waitUntil: 'networkidle' });
+  await page.fill('input[name="customer_name"]', 'Test Person');
+  await page.locator('input[name="rating"][value="5"]').focus();
+  await page.keyboard.press('Space');
+  await page.fill('textarea[name="text"]', 'Test only: this review should not be sent.');
+  await page.waitForTimeout(3500); // the form doesn't send in the first seconds
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForTimeout(1000);
+  const text = ((await page.locator('main').textContent()) || '').replace(/\s+/g, ' ');
+  check('review turned away as too many: it says so in plain words, and keeps the review', /Too many reviews/.test(text) && (await page.inputValue('textarea[name="text"]')).startsWith('Test only'), text.slice(0, 120));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- review typed before the scripts arrive
+{
+  const { ctx, page, errors } = await newPage();
+  let release = () => {};
+  const gate = new Promise((r) => (release = r));
+  await page.route(/\/assets\/.+\.js$/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  // Module scripts hold back DOMContentLoaded, so wait for the form itself.
+  await page.goto(`${BASE}/leave-review`, { waitUntil: 'commit' });
+  await page.waitForSelector('textarea[name="text"]');
+  await page.locator('input[name="rating"][value="4"]').focus();
+  await page.keyboard.press('Space');
+  await page.fill('textarea[name="text"]', 'Test only: typed before the scripts arrived.');
+  release();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(600);
+  // Sending without a name shows the errors and draws the form again: what was typed must survive it.
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForTimeout(500);
+  check(
+    'review: a star and words given before the scripts loaded are kept',
+    (await page.inputValue('textarea[name="text"]')) === 'Test only: typed before the scripts arrived.' &&
+      (await page.locator('input[name="rating"][value="4"]').isChecked()),
+  );
+  check('no script errors (early review)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- Back on other pages, and the menu
+{
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/services`, { waitUntil: 'networkidle' });
+  const link = page.locator('main a[href^="/gallery?type="]').last();
+  await link.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy({ top: -200, behavior: 'instant' }));
+  await page.waitForTimeout(400);
+  const was = await page.evaluate(() => Math.round(scrollY));
+  await link.click();
+  await page.waitForURL(/\/gallery/);
+  await page.waitForTimeout(600);
+  await page.goBack();
+  await page.waitForURL(/\/services$/);
+  await page.waitForTimeout(700);
+  const is = await page.evaluate(() => Math.round(scrollY));
+  check('Back to the services page returns to the same place', was > 300 && Math.abs(is - was) <= 3, `${was} then ${is} px`);
+  await page.locator('details.menu summary').click();
+  await page.locator('details.menu a[href="/services"]').click();
+  await page.waitForTimeout(400);
+  check('menu: a link to the page already open closes the menu', !(await page.locator('details.menu').evaluate((d) => d.open)));
+  check('no script errors (Back on services, menu)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+{
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
+  await page.locator('button.chip', { hasText: 'Sinks' }).click();
+  await page.waitForTimeout(600);
+  await page.locator('header a[href="/gallery"]').first().click();
+  await page.waitForTimeout(700);
+  check('"Our work" on the gallery clears its filter', /All/.test(await pressedChip(page)) && !new URL(page.url()).searchParams.has('type'), `${await pressedChip(page)} · ${page.url()}`);
+  check('no script errors (Our work)', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
 
