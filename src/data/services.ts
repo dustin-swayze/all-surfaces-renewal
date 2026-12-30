@@ -28,7 +28,7 @@ export const services: Service[] = [
     short: 'Tired laminate, cultured marble or tile counters given a new, sealed surface.',
     long: 'A durable coating is bonded over your existing counter, leaving a smooth, sealed finish made for daily use.',
     points: ['Easy-to-clean finish', 'Custom colors and patterns', 'No demolition'],
-    photo: { file: 'countertop-02-after.jpg', alt: 'Worn laminate kitchen counters after resurfacing' },
+    photo: { file: 'countertop-01-after.jpg', alt: 'Kitchen counters beside the stove after resurfacing, in a dark speckled finish' },
   },
   {
     id: 'sink-repair',
