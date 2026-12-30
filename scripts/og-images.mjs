@@ -2,7 +2,7 @@
 // the page's real <h1> with its amber-underlined phrase, and one of the owner's jobs as a
 // before/after split. Written to public/images/og/<page>.jpg and committed.
 //
-//   PLAYWRIGHT=file:///…/node_modules/playwright/index.mjs node scripts/og-images.mjs
+//   PLAYWRIGHT=file:///…/node_modules/playwright/index.mjs node scripts/og-images.mjs [--only=quote,home]
 //
 // Not part of `npm run build`: rasterising needs a browser or an image library, and neither is a
 // dependency of this repo. Re-run it when a headline changes. docs/seo-audit-2026-12.md has the
@@ -26,6 +26,7 @@ if (!phone) throw new Error('phone number not found in src/data/site.ts');
 const CARDS = [
   { id: 'home', h1: ['Your tub, tile and counters, ', 'refinished in place', '. Not torn out.'], job: 'bathtub-01' },
   { id: 'services', h1: ['Repair and refinishing, ', 'in your home', ''], job: 'countertop-02' },
+  { id: 'before-you-book', h1: ['Straight answers ', 'before you book', ''], photo: 'showcase-04-gray-sink' },
   { id: 'gallery', h1: ['Before and after, ', 'our own jobs', ''], job: 'bathroom-03' },
   { id: 'about', h1: ['A local refinishing trade, ', '11 years', ' in'], photo: 'showcase-03-clawfoot-red' },
   { id: 'service-area', h1: ['Serving ', 'the Tri-Cities', ' and the surrounding areas'], job: 'bathroom-01' },
@@ -82,7 +83,8 @@ h1 u{text-decoration-color:#d97706;text-decoration-thickness:${Math.round(size /
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
-for (const card of CARDS) {
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+for (const card of CARDS.filter((c) => !only || only.includes(c.id))) {
   await page.setContent(html(card), { waitUntil: 'load' });
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
   const file = join(out, `${card.id}.jpg`);

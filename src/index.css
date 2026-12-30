@@ -717,6 +717,66 @@
     color: var(--muted);
   }
 
+  /* ------------------------------------------- before you book: questions */
+  .answer {
+    max-width: 40rem;
+  }
+  .answer > * + * {
+    margin-top: 1rem;
+  }
+  .placeholder-sm {
+    padding: 0.85rem 1rem;
+    font-size: 1.05rem;
+  }
+  .compare {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.98rem;
+  }
+  .compare th,
+  .compare td {
+    padding: 0.85rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+    border-top: 1px solid var(--line);
+  }
+  .compare thead th {
+    padding-top: 0;
+    padding-bottom: 0.5rem;
+    border-top: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .compare tbody th {
+    font-weight: 600;
+  }
+  .compare .is-ours th,
+  .compare .is-ours td {
+    background: #fff;
+  }
+  .compare .is-ours th {
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .compare-note {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  @media (max-width: 479px) {
+    .compare {
+      font-size: 0.92rem;
+    }
+    .compare th,
+    .compare td {
+      padding: 0.7rem 0.5rem;
+    }
+  }
+  .print-only {
+    display: none;
+  }
+
   /* --------------------------------------------- service cards (home band) */
   /* services on the navy band: a ruled list, not a grid of boxes */
   .svc-card {
@@ -1207,5 +1267,23 @@
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+/* Printing. "Print this list" on Before you book sets data-print="care", so only the
+   care list (and the boxes it sits in) prints, as a sheet to keep by the tub. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  html[data-print='care'] body :not(:has(#care)):not(#care):not(#care *) {
+    display: none !important;
+  }
+  html[data-print='care'] #care {
+    border: 0;
+    padding: 0;
   }
 }

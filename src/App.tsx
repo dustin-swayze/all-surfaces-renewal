@@ -5,6 +5,7 @@ import { Layout } from './layouts/Layout';
 export type PageName =
   | 'Home'
   | 'Services'
+  | 'BeforeYouBook'
   | 'Gallery'
   | 'About'
   | 'ServiceArea'
@@ -20,6 +21,7 @@ export type Pages = Record<PageName, ComponentType>;
 const PAGE_BY_PATH: Record<string, PageName> = {
   '/': 'Home',
   '/services': 'Services',
+  '/before-you-book': 'BeforeYouBook',
   '/gallery': 'Gallery',
   '/about': 'About',
   '/service-area': 'ServiceArea',

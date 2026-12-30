@@ -11,6 +11,7 @@ type Loader = () => Promise<{ default: ComponentType }>;
 const loaders: Record<PageName, Loader> = {
   Home: () => import('./pages/Home').then((m) => ({ default: m.Home })),
   Services: () => import('./pages/Services').then((m) => ({ default: m.Services })),
+  BeforeYouBook: () => import('./pages/BeforeYouBook').then((m) => ({ default: m.BeforeYouBook })),
   Gallery: () => import('./pages/Gallery').then((m) => ({ default: m.Gallery })),
   About: () => import('./pages/About').then((m) => ({ default: m.About })),
   ServiceArea: () => import('./pages/ServiceArea').then((m) => ({ default: m.ServiceArea })),

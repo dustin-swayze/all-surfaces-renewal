@@ -5,9 +5,12 @@ import { siteConfig } from '../../data/site';
 export function QuoteCta({
   title = 'Get a price for your tub, counter or sink',
   dark = false,
+  answersLink = true,
 }: {
   title?: string;
   dark?: boolean;
+  /** The link to Before you book; off on that page itself. */
+  answersLink?: boolean;
 }) {
   return (
     <section
@@ -21,8 +24,19 @@ export function QuoteCta({
           </h2>
           <p className={`mt-3 max-w-[36rem] ${dark ? 'text-[#dfe6ef]' : 'text-[var(--muted)]'}`}>
             Tell us what the surface is and what&apos;s wrong with it. We&apos;ll get back to you by phone, text or
-            email, whichever you pick.
+            email, whichever you pick, usually within one business day.
           </p>
+          {answersLink ? (
+            <Link
+              to="/before-you-book"
+              className={`arrow-link tap mt-3 font-semibold underline ${dark ? 'text-white' : 'text-[var(--brand)]'}`}
+            >
+              Questions first? Cost, cure time and warranty{' '}
+              <span className="arr" aria-hidden="true">
+                →
+              </span>
+            </Link>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-3 md:justify-end">
           <Link to="/quote" className="btn btn-main">

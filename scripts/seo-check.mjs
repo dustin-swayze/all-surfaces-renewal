@@ -16,7 +16,7 @@ const server = process.argv.find((a) => a.startsWith('--server='))?.slice(9);
 
 // The route list, read from the built HTML files rather than the TypeScript source.
 const PAGES = [
-  ['/', 'index.html'], ['/services', 'services.html'], ['/gallery', 'gallery.html'], ['/about', 'about.html'],
+  ['/', 'index.html'], ['/services', 'services.html'], ['/before-you-book', 'before-you-book.html'], ['/gallery', 'gallery.html'], ['/about', 'about.html'],
   ['/service-area', 'service-area.html'], ['/reviews', 'reviews.html'], ['/quote', 'quote.html'],
   ['/leave-review', 'leave-review.html'], ['/404', '404.html'],
 ];

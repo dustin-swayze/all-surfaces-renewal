@@ -72,6 +72,7 @@ The `fetch` route keeps the security model identical and drops about 200 KB of J
 - Owner's name, portrait and a few words, on About.
 - The full list of surrounding towns, on Service area.
 - The Google review link, on Reviews.
+- On Before you book: where prices start, hours until a tub or counter can be used, the prep steps and coating, ventilation and how long the smell lasts, the warranty terms and where they're written, how appointments are confirmed, and anything the coating needs beyond the care list.
 - Warranty and turnaround claims are held back. Only "within one business day" is kept, because the live site already says it.
 
 ## Motion spec

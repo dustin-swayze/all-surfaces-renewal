@@ -18,7 +18,7 @@ const CHROME = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Applic
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = arg('base', 'http://localhost:3000').replace(/\/$/, '');
 const LABEL = arg('label', BASE.includes('localhost') ? 'local' : 'live');
-const ROUTES = arg('routes', '/,/services,/gallery,/about,/service-area,/reviews,/quote,/leave-review,/no-such-page').split(',');
+const ROUTES = arg('routes', '/,/services,/before-you-book,/gallery,/about,/service-area,/reviews,/quote,/leave-review,/no-such-page').split(',');
 const SHOTS = flag('shots');
 const out = join(root, 'docs', 'review', 'media', 'qa', LABEL);
 mkdirSync(join(out, 'shots'), { recursive: true });

@@ -100,6 +100,12 @@ export function Services() {
               },
             ]}
           />
+          <Link to="/before-you-book#peeling" className="arrow-link tap mt-8 font-semibold text-white underline">
+            Peeling, cure time and fumes, answered{' '}
+            <span className="arr" aria-hidden="true">
+              →
+            </span>
+          </Link>
         </div>
       </section>
 

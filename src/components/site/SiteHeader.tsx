@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { NAV, siteConfig } from '../../data/site';
+import { MENU, NAV, siteConfig } from '../../data/site';
 
 /**
  * Not sticky on purpose: a fixed header can hide the focused element
@@ -69,7 +69,7 @@ export function SiteHeader() {
                     Home
                   </NavLink>
                 </li>
-                {NAV.map((n) => (
+                {MENU.map((n) => (
                   <li key={n.to}>
                     <NavLink to={n.to}>{n.label}</NavLink>
                   </li>

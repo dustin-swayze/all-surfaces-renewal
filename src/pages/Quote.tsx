@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteForm } from '../components/quote/QuoteForm';
 import { siteConfig } from '../data/site';
@@ -58,9 +59,15 @@ export function Quote() {
           <h2 className="mt-10 text-2xl">What happens next</h2>
           <ol className="steps mt-2">
             <li>We read your request.</li>
-            <li>We get back to you the way you chose: a call, a text or an email.</li>
+            <li>We get back to you by call, text or email, whichever you chose, usually within one business day.</li>
             <li>We agree on a price and a time, then do the work in your home.</li>
           </ol>
+          <Link to="/before-you-book" className="arrow-link tap mt-6 font-semibold underline">
+            Cost, cure time and warranty: before you book{' '}
+            <span className="arr" aria-hidden="true">
+              →
+            </span>
+          </Link>
         </aside>
       </div>
     </>

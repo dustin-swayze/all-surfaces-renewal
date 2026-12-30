@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { App, pageFor, type Pages } from './App';
 import { About } from './pages/About';
+import { BeforeYouBook } from './pages/BeforeYouBook';
 import { Gallery } from './pages/Gallery';
 import { Home } from './pages/Home';
 import { LeaveReview } from './pages/LeaveReview';
@@ -16,7 +17,7 @@ import { structuredData } from './seo';
 
 // Eager imports: renderToString can't wait for lazy() chunks, and every route
 // must prerender in full. The browser entry (main.tsx) code-splits instead.
-const pages: Pages = { Home, Services, Gallery, About, ServiceArea, Reviews, Quote, LeaveReview, NotFound };
+const pages: Pages = { Home, Services, BeforeYouBook, Gallery, About, ServiceArea, Reviews, Quote, LeaveReview, NotFound };
 
 /**
  * Build-time entry: scripts/prerender.mjs imports this (after `vite build --ssr`)

@@ -42,6 +42,15 @@ export const ROUTES: RouteMeta[] = [
       'Six kinds of refinishing and repair: bathtubs, countertops, sinks, tile surrounds, chip and crack repair, fiberglass and porcelain. No demolition.',
   },
   {
+    path: '/before-you-book',
+    file: 'before-you-book.html',
+    image: 'before-you-book.jpg',
+    imageAlt: 'Straight answers before you book. Beside it, a sink refinished in gray.',
+    title: `Before You Book: Cost, Peeling, Cure Time & Care | ${brand}`,
+    description:
+      'What to ask any refinisher before you book: cost compared with a liner or a new tub, peeling, when you can use it again, fumes, warranty and care.',
+  },
+  {
     path: '/gallery',
     file: 'gallery.html',
     image: 'gallery.jpg',

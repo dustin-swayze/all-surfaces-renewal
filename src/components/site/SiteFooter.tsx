@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { NAV, siteConfig } from '../../data/site';
+import { MENU, siteConfig } from '../../data/site';
 
 /** Footer with the full NAP, identical on every page and in the JSON-LD (local SEO). */
 export function SiteFooter() {
@@ -35,7 +35,7 @@ export function SiteFooter() {
                 Home
               </Link>
             </li>
-            {NAV.map((n) => (
+            {MENU.map((n) => (
               <li key={n.to}>
                 <Link to={n.to} className="tap">
                   {n.label}

@@ -30,10 +30,19 @@ export const siteConfig = {
 /** The Tri-Cities themselves. The wider town list is still to confirm with the owner. */
 export const TOWNS = ['Johnson City', 'Kingsport', 'Bristol'] as const;
 
-export const NAV = [
+/** Every page link, in order: the phone menu and the footer list these. */
+export const MENU = [
   { to: '/gallery', label: 'Our work' },
   { to: '/services', label: 'Services' },
+  { to: '/before-you-book', label: 'Before you book' },
   { to: '/service-area', label: 'Service area' },
   { to: '/reviews', label: 'Reviews' },
   { to: '/about', label: 'About' },
 ] as const;
+
+/**
+ * The desktop header's links. A sixth doesn't fit beside the phone number and
+ * the quote button at 1024 px, so Before you book is linked from the quote
+ * prompt at the foot of each page, the quote form and Services instead.
+ */
+export const NAV = MENU.filter((n) => n.to !== '/before-you-book');
