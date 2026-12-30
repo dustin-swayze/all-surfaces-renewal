@@ -2,7 +2,11 @@ import { Link } from 'react-router-dom';
 import { MENU, siteConfig } from '../../data/site';
 import { keepNames } from '../../lib/keep-names';
 
-/** Footer with the full NAP, identical on every page and in the JSON-LD (local SEO). */
+/**
+ * Footer with the full NAP, identical on every page and in the JSON-LD (local SEO).
+ * The links sit in two columns at every width, so a phone's footer is not a
+ * screen and more of single links (each still a 44px tap target).
+ */
 export function SiteFooter() {
   return (
     <footer className="on-dark bg-[var(--brand-dark)] text-[#dfe6ef]">
