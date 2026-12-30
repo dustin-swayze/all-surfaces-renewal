@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as client from '../src/lib/jobs.ts';
 import { imgAttrs } from '../src/lib/images.ts';
 import { readdirSync, readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import {
   allowedImage,
   clearPageCache,
@@ -255,4 +256,85 @@ test('the share picture address changes when the photos do', () => {
   const b = toJob({ ...ROW, after_image_url: '/images/gallery/sink-01-after.jpg' }, SB_ENV)!;
   assert.match(shareVersion(a), /^[0-9a-f]{8}$/);
   assert.notEqual(shareVersion(a), shareVersion(b));
+});
+
+// ------------------------------------------------- a job taken down leaves the caches quickly
+// The approval page's Undo deletes the gallery row and its photo files. Nothing may keep showing
+// the job for long after that: not the page, not its share picture.
+
+test('a job page is cached for 5 minutes at the edge and never served stale', async () => {
+  clearPageCache();
+  const page = await renderJobPage({ slug: jobSlug(ROW), env: ENV, headers: HEADERS, fetchImpl: fakeFetch([ROW]) });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers['Cache-Control'], 'public, max-age=0, s-maxage=300');
+});
+
+// api/job-image.ts imports './_lib/job-page.js', the name the deployed function uses; here the .ts file answers.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (/^\.\/_lib\/[\w-]+\.js$/.test(specifier) && context.parentURL?.includes('/api/')) {
+      return nextResolve(specifier.replace(/\.js$/, '.ts'), context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+test('a share picture is cached for a day at most, an hour in the browser, and not as immutable', async () => {
+  const { default: jobImage } = await import('../api/job-image.ts');
+  const saved = { fetch: globalThis.fetch, url: process.env.VITE_SUPABASE_URL, key: process.env.VITE_SUPABASE_ANON_KEY };
+  const rows = fakeFetch([ROW]);
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith('http://localhost:3000/images/gallery/')) {
+      return new Response(readFileSync(`public${new URL(url).pathname}`), { headers: { 'content-type': 'image/jpeg' } });
+    }
+    return rows(input, init);
+  }) as typeof fetch;
+  process.env.VITE_SUPABASE_URL = SB;
+  process.env.VITE_SUPABASE_ANON_KEY = 'anon-key';
+  try {
+    const res = {
+      statusCode: 0,
+      headers: {} as Record<string, string>,
+      setHeader(k: string, v: string) {
+        this.headers[k.toLowerCase()] = String(v);
+      },
+      end() {},
+    };
+    const file = `69e9028d-${shareVersion(toJob(ROW, SB_ENV)!)}.jpg`;
+    await jobImage({ method: 'HEAD', query: { file }, headers: HEADERS } as never, res as never);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['content-type'], 'image/jpeg');
+    assert.equal(res.headers['cache-control'], 'public, max-age=3600, s-maxage=86400');
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.url === undefined) delete process.env.VITE_SUPABASE_URL;
+    else process.env.VITE_SUPABASE_URL = saved.url;
+    if (saved.key === undefined) delete process.env.VITE_SUPABASE_ANON_KEY;
+    else process.env.VITE_SUPABASE_ANON_KEY = saved.key;
+  }
+});
+
+// ------------------------------------------------- the photo inbox reads these pages: keep this working
+// After an approval, the photo inbox (portfolio repo, feature/photo-inbox, src/lib/photos/job-pages.ts)
+// asks https://allsurfacefix.com/gallery/<first 8 of the id>, follows the redirect, and takes the
+// address from /<link rel="canonical" href="([^"]+)"/ : the slug must end in those 8 characters.
+// So: keep the redirect, and keep the canonical tag on one line in exactly this form.
+
+test('the photo inbox finds a job page from the first 8 characters of its id', async () => {
+  clearPageCache();
+  const id8 = ROW.id.slice(0, 8);
+  const hop = await renderJobPage({ slug: id8, env: ENV, headers: HEADERS, fetchImpl: fakeFetch([ROW]) });
+  assert.equal(hop.status, 301);
+  assert.match(hop.headers.Location, /^\/gallery\/[a-z0-9-]+$/);
+  const slug = hop.headers.Location.slice('/gallery/'.length);
+  const page = await renderJobPage({ slug, env: ENV, headers: HEADERS, fetchImpl: fakeFetch([ROW]) });
+  assert.equal(page.status, 200);
+  // The inbox's own reading of the page, step for step.
+  const address = /<link rel="canonical" href="([^"]+)"/.exec(page.body)?.[1] ?? '';
+  const [, found] = address.split('https://allsurfacefix.com/gallery/');
+  assert.ok(found && /^[a-z0-9-]+$/.test(found) && found.endsWith(id8), `canonical address: ${address}`);
+  assert.equal(found, slug);
+  // On one line of its own, in this form.
+  assert.ok(page.body.split('\n').some((line) => line.trim() === `<link rel="canonical" href="${address}" />`));
 });

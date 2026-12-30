@@ -456,8 +456,10 @@ export async function renderJobPage(opts: {
     status: 200,
     headers: {
       "Content-Type": HTML,
-      // Edge-cached for 5 minutes: a job approved by email shows within that, with no rebuild.
-      "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=600",
+      // Edge-cached for 5 minutes, and never served stale after that: a job approved by email
+      // shows within 5 minutes with no rebuild, and a job taken down (the approval page's Undo
+      // deletes the row and its photos) is gone within the same 5.
+      "Cache-Control": "public, max-age=0, s-maxage=300",
     },
     body,
   };

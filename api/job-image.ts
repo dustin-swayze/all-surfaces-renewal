@@ -19,7 +19,9 @@ import { LABEL_PNG } from "./_lib/share-labels.js";
  * job. Before and after side by side with small labels, or the single photo
  * when there is no before. Photos are only ever fetched from this site or its
  * gallery bucket (allowedImage), with a size and time limit. The address
- * changes when the photos do, so the picture is cached for a long time.
+ * changes when the photos do. Cached for a day at the edge and an hour in the
+ * browser, like the photo files themselves, so a job taken down (the approval
+ * page's Undo) stops showing its picture within a day, with no new deployment.
  */
 const W = 1200;
 const H = 630;
@@ -116,7 +118,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.statusCode = 200;
     res.setHeader("Content-Type", "image/jpeg");
     res.setHeader("Content-Length", String(jpg.length));
-    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=31536000, immutable");
+    res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
     res.end(req.method === "HEAD" ? undefined : jpg);
   } catch {
     fail(502, "public, max-age=0, s-maxage=30");
