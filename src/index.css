@@ -192,6 +192,21 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
+  /* Sending: the button says what is happening (it can take a few seconds with photos),
+     so it stays readable, with a small ring that turns where motion is welcome. */
+  .btn[data-busy] {
+    opacity: 1;
+    cursor: progress;
+  }
+  .btn[data-busy]::after {
+    content: '';
+    width: 0.95em;
+    height: 0.95em;
+    flex: none;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+  }
 
   /* ------------------------------------------------------------- navigation */
   .nav-link {
@@ -1113,6 +1128,14 @@
    Motion. Nothing below runs when the visitor asks for reduced motion.
    ====================================================================== */
 @media (prefers-reduced-motion: no-preference) {
+  .btn[data-busy]::after {
+    animation: btn-busy 0.8s linear infinite;
+  }
+  @keyframes btn-busy {
+    to {
+      transform: rotate(1turn);
+    }
+  }
   html {
     scroll-behavior: smooth;
   }

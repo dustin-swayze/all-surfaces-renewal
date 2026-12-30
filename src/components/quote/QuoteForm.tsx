@@ -594,7 +594,13 @@ export function QuoteForm() {
             Continue
           </button>
         ) : (
-          <button key="send" type="submit" className="btn btn-main" aria-disabled={sending ? true : undefined}>
+          <button
+            key="send"
+            type="submit"
+            className="btn btn-main"
+            aria-disabled={sending ? true : undefined}
+            data-busy={sending ? '' : undefined}
+          >
             {sending ? (photos.length > 0 ? 'Sending your photos…' : 'Sending…') : 'Send my request'}
           </button>
         )}
