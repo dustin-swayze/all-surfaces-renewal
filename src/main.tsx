@@ -18,6 +18,7 @@ const loaders: Record<PageName, Loader> = {
   Reviews: () => import('./pages/Reviews').then((m) => ({ default: m.Reviews })),
   Quote: () => import('./pages/Quote').then((m) => ({ default: m.Quote })),
   LeaveReview: () => import('./pages/LeaveReview').then((m) => ({ default: m.LeaveReview })),
+  Job: () => import('./pages/Job').then((m) => ({ default: m.Job })),
   NotFound: () => import('./pages/NotFound').then((m) => ({ default: m.NotFound })),
 };
 

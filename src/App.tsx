@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from './layouts/Layout';
+import { isJobPath } from './lib/jobs';
 
 export type PageName =
   | 'Home'
@@ -12,6 +13,7 @@ export type PageName =
   | 'Reviews'
   | 'Quote'
   | 'LeaveReview'
+  | 'Job'
   | 'NotFound';
 
 /** The page components, passed in so each entry can load them its own way. */
@@ -32,6 +34,7 @@ const PAGE_BY_PATH: Record<string, PageName> = {
 
 /** Which page a URL renders (the same table the routes below are built from). */
 export function pageFor(pathname: string): PageName {
+  if (isJobPath(pathname)) return 'Job';
   return PAGE_BY_PATH[pathname.replace(/\/+$/, '') || '/'] ?? 'NotFound';
 }
 
@@ -40,7 +43,8 @@ export function pageFor(pathname: string): PageName {
  * entry-server.tsx (StaticRouter, at build time), and so are the pages: eager
  * imports at build time, so every route prerenders in full; code-split
  * `lazy()` chunks in the browser, so each page ships only its own code.
- * /contact is a 308 redirect to /about#contact in vercel.json.
+ * /contact is a 308 redirect to /about#contact in vercel.json. A job's own
+ * page, /gallery/<slug>, is sent by api/job.ts (see src/pages/Job.tsx).
  */
 export function App({ pages }: { pages: Pages }) {
   return (
@@ -53,6 +57,7 @@ export function App({ pages }: { pages: Pages }) {
             const Page = pages[name];
             return <Route key={path} path={path.slice(1)} caseSensitive element={<Page />} />;
           })}
+        <Route path="gallery/:slug" caseSensitive element={<pages.Job />} />
         <Route path="*" element={<pages.NotFound />} />
       </Route>
     </Routes>

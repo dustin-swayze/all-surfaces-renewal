@@ -1,4 +1,5 @@
 import { SHOWS } from './data/owner-facts';
+import { isJobPath } from './lib/jobs';
 import { siteConfig } from './data/site';
 
 /**
@@ -114,7 +115,9 @@ export const NOT_FOUND: RouteMeta = {
   index: false,
 };
 
-export function metaFor(pathname: string): RouteMeta {
+/** null for a job's own page (/gallery/<slug>): that page sets its head itself, from the job. */
+export function metaFor(pathname: string): RouteMeta | null {
+  if (isJobPath(pathname)) return null;
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return ROUTES.find((r) => r.path === clean) ?? NOT_FOUND;
 }

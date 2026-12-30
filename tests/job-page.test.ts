@@ -1,0 +1,220 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as client from '../src/lib/jobs.ts';
+import {
+  allowedImage,
+  clearPageCache,
+  fillShell,
+  idPrefixFromSlug,
+  jobSlug,
+  renderJobPage,
+  shareVersion,
+  slugWords,
+  toJob,
+  type JobRow,
+} from '../api/_lib/job-page.ts';
+
+const SB = 'https://abcdefghijklmnop.supabase.co';
+const ENV = { VITE_SUPABASE_URL: SB, VITE_SUPABASE_ANON_KEY: 'anon-key' };
+const SB_ENV = { url: SB, key: 'anon-key' };
+const HEADERS = { host: 'localhost:3000' };
+const SHELL = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!--job-head-->
+    <title>Our work</title>
+    <meta name="robots" content="noindex" />
+    <!--/job-head-->
+  </head>
+  <body>
+    <div id="root"><article aria-busy="true"></article></div>
+  </body>
+</html>
+`;
+const NOT_FOUND_PAGE = '<!doctype html><html lang="en" data-page="not-found"><body>not here</body></html>';
+
+const ROW: JobRow = {
+  id: '69e9028d-1111-4222-8333-444455556666',
+  title: 'Green tub and surround refinished to white',
+  category: 'bathtub',
+  description: 'Same tub, new finish.',
+  before_image_url: '/images/gallery/bathtub-01-before.jpg',
+  after_image_url: '/images/gallery/bathtub-01-after.jpg',
+};
+
+/** A fetch that answers the gallery read with `rows` and the site's own pages from memory. */
+function fakeFetch(rows: JobRow[] | 'down', seen: string[] = []): typeof fetch {
+  return (async (input: string | URL | Request) => {
+    const url = String(input);
+    seen.push(url);
+    if (url.startsWith(`${SB}/rest/v1/gallery_items`)) {
+      if (rows === 'down') return new Response('{}', { status: 503 });
+      const u = new URL(url);
+      const [gte, lte] = u.searchParams.getAll('id').map((v) => v.slice(4));
+      return Response.json(rows.filter((r) => r.id >= gte && r.id <= lte));
+    }
+    if (url === 'http://localhost:3000/shell/job') return new Response(SHELL);
+    if (url === 'http://localhost:3000/404') return new Response(NOT_FOUND_PAGE);
+    return new Response('nope', { status: 404 });
+  }) as typeof fetch;
+}
+
+test('the page function and the browser make the same slugs', () => {
+  const titles = [
+    'Green tub and surround refinished to white',
+    'Clawfoot tub — custom-finished feet',
+    'Tub - Stone finish!',
+    'Crème brûlée colored vanity & sink',
+    'A very long title that goes on and on about a countertop that was resurfaced',
+    '   ',
+    '!!!',
+    'Stub: "Quoted" <b>bold</b>',
+  ];
+  for (const title of titles) {
+    const job = { id: '0e785ee7-aaaa-4bbb-8ccc-dddddddddddd', title };
+    assert.equal(jobSlug(job), client.jobSlug(job), title);
+    assert.equal(idPrefixFromSlug(jobSlug(job)), '0e785ee7');
+    assert.equal(client.idPrefixFromSlug(jobSlug(job)), '0e785ee7');
+  }
+  assert.equal(jobSlug(ROW), 'green-tub-and-surround-refinished-to-white-69e9028d');
+  assert.equal(slugWords('Clawfoot tub — custom-finished feet'), 'clawfoot-tub-custom-finished-feet');
+  assert.equal(slugWords('Crème brûlée colored vanity & sink'), 'creme-brulee-colored-vanity-and-sink');
+  const long = slugWords('A very long title that goes on and on about a countertop that was resurfaced');
+  assert.ok(long.length <= 48 && !long.endsWith('-'), long);
+  assert.equal(jobSlug({ id: '0e785ee7-aaaa-4bbb-8ccc-dddddddddddd', title: '!!!' }), '0e785ee7');
+  assert.equal(client.jobPath({ id: 'bathtub-01', title: 'Static fallback item' }), null);
+  assert.equal(client.jobPath(ROW), '/gallery/green-tub-and-surround-refinished-to-white-69e9028d');
+});
+
+test('only well-formed slugs are looked up', () => {
+  for (const bad of ['', 'deadbee', 'DEADBEEF', 'tub-DEADBEEF', '../deadbeef', 'tub--deadbeef', '-deadbeef', 'tub_deadbeef', `${'a-'.repeat(60)}deadbeef`]) {
+    assert.equal(idPrefixFromSlug(bad), null, bad);
+  }
+  assert.equal(idPrefixFromSlug('deadbeef'), 'deadbeef');
+  assert.equal(idPrefixFromSlug('a-tub-2-deadbeef'), 'deadbeef');
+});
+
+test('photos are only taken from the site or its gallery bucket', () => {
+  assert.equal(allowedImage('/images/gallery/bathtub-01-after.jpg', SB_ENV), '/images/gallery/bathtub-01-after.jpg');
+  const v2 = `${SB}/storage/v1/object/public/asr-gallery/v2/bathtub/0e785ee7-after-1600x1200.jpg`;
+  assert.equal(allowedImage(v2, SB_ENV), v2);
+  const old = `${SB}/storage/v1/object/public/asr-gallery/other/1779987891567-after-marble`;
+  assert.equal(allowedImage(old, SB_ENV), old);
+  for (const bad of [
+    'https://example.com/photo.jpg',
+    `${SB}.example.com/storage/v1/object/public/asr-gallery/x.jpg`,
+    `${SB}/storage/v1/object/public/other-bucket/x.jpg`,
+    `${SB}/storage/v1/object/public/asr-gallery/../uploads/x.jpg`,
+    `${SB}/storage/v1/object/public/asr-gallery/x.jpg?download=1`,
+    `${SB}/storage/v1/object/sign/asr-gallery/x.jpg`,
+    'http://abcdefghijklmnop.supabase.co/storage/v1/object/public/asr-gallery/x.jpg',
+    '/images/gallery/../../.env',
+    '//example.com/images/gallery/x.jpg',
+    'javascript:alert(1)',
+    null,
+    42,
+  ]) {
+    assert.equal(allowedImage(bad, SB_ENV), null, String(bad));
+  }
+  const job = toJob({ ...ROW, before_image_url: 'https://example.com/b.jpg' }, SB_ENV);
+  assert.equal(job?.before, null, 'a before photo from elsewhere is dropped');
+  assert.equal(toJob({ ...ROW, after_image_url: 'https://example.com/a.jpg' }, SB_ENV), null);
+});
+
+test('every value from the row is escaped', () => {
+  const nasty: JobRow = {
+    ...ROW,
+    title: `Stub: "Quoted" <b>bold</b> & 'single' </title></script><script>alert(1)</script>`,
+    description: 'Caption with <img src=x onerror=alert(1)> and "quotes" & $& $1',
+  };
+  const job = toJob(nasty, SB_ENV)!;
+  const html = fillShell(SHELL, job, 'http://localhost:3000')!;
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.ok(!head.includes('<b>') && !head.includes('<script>') && !head.includes('<img'), head);
+  assert.match(head, /<title>Stub: &quot;Quoted&quot; &lt;b&gt;bold&lt;\/b&gt; &amp; &#39;single&#39; &lt;\/title&gt;/);
+  assert.ok(head.includes('$&amp; $1'), 'replacement patterns stay text');
+  const data = html.slice(html.indexOf('id="job-data">') + 14, html.lastIndexOf('</script>'));
+  assert.ok(!/[<>]/.test(data), data);
+  assert.equal(JSON.parse(data).title, nasty.title, 'the data block reads back as the exact title');
+  assert.equal((html.match(/<title>/g) ?? []).length, 1);
+  assert.ok(html.indexOf('id="job-data"') > html.indexOf('</div>'), 'the data block is outside #root');
+});
+
+test('a known job gets its own head tags and data', async () => {
+  clearPageCache();
+  const page = await renderJobPage({ slug: jobSlug(ROW), env: ENV, headers: HEADERS, fetchImpl: fakeFetch([ROW]) });
+  assert.equal(page.status, 200);
+  assert.match(page.headers['Cache-Control'], /s-maxage=300/);
+  const v = shareVersion(toJob(ROW, SB_ENV)!);
+  assert.ok(page.body.includes('<link rel="canonical" href="https://allsurfacefix.com/gallery/green-tub-and-surround-refinished-to-white-69e9028d" />'));
+  assert.ok(page.body.includes(`<meta property="og:image" content="http://localhost:3000/og/jobs/69e9028d-${v}.jpg" />`));
+  assert.ok(page.body.includes('<meta name="robots" content="index, follow" />'));
+  assert.ok(!page.body.includes('noindex'));
+  assert.ok(page.body.includes('id="job-data"'));
+});
+
+test('on the live site the share picture points at the canonical address', async () => {
+  clearPageCache();
+  const page = await renderJobPage({
+    slug: jobSlug(ROW),
+    env: ENV,
+    headers: { host: 'www.allsurfacefix.com' },
+    fetchImpl: (async (u: string) =>
+      String(u).startsWith(SB) ? Response.json([ROW]) : new Response(SHELL)) as typeof fetch,
+  });
+  assert.match(page.body, /<meta property="og:image" content="https:\/\/allsurfacefix\.com\/og\/jobs\/69e9028d-[0-9a-f]{8}\.jpg" \/>/);
+});
+
+test('an old or partial address redirects to the current one', async () => {
+  for (const slug of ['an-old-title-69e9028d', '69e9028d', 'Green-Tub-And-Surround-Refinished-To-White-69e9028d']) {
+    const page = await renderJobPage({ slug, env: ENV, headers: HEADERS, fetchImpl: fakeFetch([ROW]) });
+    assert.equal(page.status, 301, slug);
+    assert.equal(page.headers.Location, '/gallery/green-tub-and-surround-refinished-to-white-69e9028d');
+  }
+});
+
+test('unknown, deleted and malformed jobs get the 404 page with a 404 status', async () => {
+  clearPageCache();
+  const seen: string[] = [];
+  const gone = await renderJobPage({ slug: 'a-deleted-job-0badf00d', env: ENV, headers: HEADERS, fetchImpl: fakeFetch([ROW], seen) });
+  assert.equal(gone.status, 404);
+  assert.equal(gone.body, NOT_FOUND_PAGE);
+  const before = seen.length;
+  const bad = await renderJobPage({ slug: '../../etc/passwd', env: ENV, headers: HEADERS, fetchImpl: fakeFetch([ROW], seen) });
+  assert.equal(bad.status, 404);
+  assert.ok(!seen.slice(before).some((u) => u.includes('/rest/v1/')), 'a malformed slug never reaches the database');
+  const elsewhere = await renderJobPage({
+    slug: jobSlug(ROW),
+    env: ENV,
+    headers: HEADERS,
+    fetchImpl: fakeFetch([{ ...ROW, after_image_url: 'https://example.com/a.jpg' }]),
+  });
+  assert.equal(elsewhere.status, 404);
+});
+
+test('a database outage is a 503 that is not cached, not a 404', async () => {
+  const page = await renderJobPage({ slug: jobSlug(ROW), env: ENV, headers: HEADERS, fetchImpl: fakeFetch('down') });
+  assert.equal(page.status, 503);
+  assert.equal(page.headers['Cache-Control'], 'no-store');
+});
+
+test('without the shell the page still carries the link preview tags', async () => {
+  clearPageCache();
+  const page = await renderJobPage({
+    slug: jobSlug(ROW),
+    env: ENV,
+    headers: { host: 'evil.example' },
+    fetchImpl: fakeFetch([ROW]),
+  });
+  assert.equal(page.status, 200);
+  assert.ok(page.body.includes('<meta property="og:title" content="Green tub and surround refinished to white" />'));
+  assert.match(page.body, /og:image" content="https:\/\/allsurfacefix\.com\/og\/jobs\//, 'an unknown host never becomes the picture address');
+});
+
+test('the share picture address changes when the photos do', () => {
+  const a = toJob(ROW, SB_ENV)!;
+  const b = toJob({ ...ROW, after_image_url: '/images/gallery/sink-01-after.jpg' }, SB_ENV)!;
+  assert.match(shareVersion(a), /^[0-9a-f]{8}$/);
+  assert.notEqual(shareVersion(a), shareVersion(b));
+});

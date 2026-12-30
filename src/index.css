@@ -1045,6 +1045,14 @@
   .job-open:focus-visible {
     outline-offset: 4px;
   }
+  /* A card's title links to the job's own page. */
+  .job-title-link {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+  .job-title-link:hover {
+    text-decoration-thickness: 2px;
+  }
   .job-media {
     position: relative;
   }

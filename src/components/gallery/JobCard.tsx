@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import { Link } from 'react-router-dom';
 import { altFor } from '../../data/galleryItems';
 import { imgAttrs } from '../../lib/images';
 import type { GalleryItem } from '../../types';
@@ -29,18 +30,21 @@ function Photo({
 /**
  * One job: before and after side by side, each labeled (works without
  * JavaScript and at 200% zoom), or one wide photo for a finished-only job.
- * `action` is laid over the photos (the gallery's "compare" button).
+ * `action` is laid over the photos (the gallery's "compare" button); `href`
+ * makes the title a link to the job's own page.
  */
 export function JobCard({
   job,
   stack = false,
   action,
+  href,
   mediaRef,
   className = '',
 }: {
   job: GalleryItem;
   stack?: boolean;
   action?: ReactNode;
+  href?: string | null;
   /** The photo block, for the gallery lightbox's view transition. */
   mediaRef?: Ref<HTMLDivElement>;
   className?: string;
@@ -75,7 +79,13 @@ export function JobCard({
         {action}
       </div>
       <figcaption className={stack ? 'mt-9' : 'mt-3'}>
-        <span className="block font-semibold">{job.title}</span>
+        {href ? (
+          <Link to={href} className="job-title-link block font-semibold text-[var(--brand)] underline">
+            {job.title}
+          </Link>
+        ) : (
+          <span className="block font-semibold">{job.title}</span>
+        )}
         {job.description ? <span className="block text-[0.95rem] text-[var(--muted)]">{job.description}</span> : null}
       </figcaption>
     </figure>

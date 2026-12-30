@@ -4,6 +4,10 @@
   "functions": {
     "api/submit-quote.ts": { "maxDuration": 30 }
   },
+  "rewrites": [
+    { "source": "/gallery/:slug", "destination": "/api/job?slug=:slug" },
+    { "source": "/og/jobs/:file", "destination": "/api/job-image?file=:file" }
+  ],
   "redirects": [
     { "source": "/contact", "destination": "/about#contact", "permanent": true }
   ],

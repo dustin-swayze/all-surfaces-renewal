@@ -20,9 +20,11 @@ function upsert(tag: 'meta' | 'link', key: 'name' | 'property' | 'rel', keyValue
  * Keeps the head in step with the page on client-side navigation. The first
  * load already has the right tags in the prerendered HTML (scripts/prerender.mjs);
  * this only updates them when React Router changes the page without a reload.
+ * null leaves the head alone (a job page, until it knows which job it shows).
  */
-export function usePageMeta(meta: RouteMeta) {
+export function usePageMeta(meta: RouteMeta | null) {
   useEffect(() => {
+    if (!meta) return;
     const indexable = meta.index !== false;
     const canonical = indexable ? canonicalFor(meta) : null;
     document.title = meta.title;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { BeforeAfter, fitFrame } from '../components/motion/BeforeAfter';
 import { JobCard } from '../components/gallery/JobCard';
 import { PageIntro } from '../components/site/PageIntro';
@@ -7,6 +8,7 @@ import { QuoteCta } from '../components/site/QuoteCta';
 import { altFor, CATEGORY_LABELS } from '../data/galleryItems';
 import { useGalleryItems } from '../hooks/useGalleryItems';
 import { imgAttrs } from '../lib/images';
+import { jobPath } from '../lib/jobs';
 import type { GalleryCategory, GalleryItem } from '../types';
 
 type Filter = 'all' | GalleryCategory;
@@ -49,8 +51,10 @@ function setUrl(change: { type?: string | null; job?: string | null }) {
   if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
 }
 
-function jobLink(id: string) {
-  return `${window.location.origin}/gallery?job=${encodeURIComponent(id)}`;
+/** The job's own page (made for sharing: its link preview shows the job), else the gallery with it open. */
+function jobLink(job: GalleryItem) {
+  const page = jobPath(job);
+  return `${window.location.origin}${page ?? `/gallery?job=${encodeURIComponent(job.id)}`}`;
 }
 
 function onScreen(el: Element | null | undefined) {
@@ -123,7 +127,7 @@ export function Gallery() {
   }, [openId]);
 
   async function share(job: GalleryItem) {
-    const url = jobLink(job.id);
+    const url = jobLink(job);
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     if (typeof nav.share === 'function') {
       try {
@@ -274,6 +278,7 @@ export function Gallery() {
             <li key={j.id} className="job" data-job={j.id}>
               <JobCard
                 job={j}
+                href={jobPath(j)}
                 mediaRef={(el) => {
                   if (el) mediaRefs.current.set(j.id, el);
                   else mediaRefs.current.delete(j.id);
@@ -372,9 +377,16 @@ export function Gallery() {
                 </div>
               ) : null}
               <div className="mt-1">
-                <button type="button" className="tap font-semibold text-[var(--brand)] underline" onClick={() => share(current)}>
-                  Send someone this job
-                </button>
+                <div className="flex flex-wrap gap-x-5">
+                  {jobPath(current) ? (
+                    <Link to={jobPath(current)!} className="tap font-semibold text-[var(--brand)] underline">
+                      Open this job&apos;s page
+                    </Link>
+                  ) : null}
+                  <button type="button" className="tap font-semibold text-[var(--brand)] underline" onClick={() => share(current)}>
+                    Send someone this job
+                  </button>
+                </div>
                 <p className="text-sm text-[var(--muted)]" aria-live="polite">
                   {shareNote}
                 </p>

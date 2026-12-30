@@ -7,7 +7,7 @@
 // Exits 1 if anything fails. Warnings (lengths that search results may cut) don't fail the run.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -33,9 +33,19 @@ function metaTag(html, attr, name) {
   return m ? decode(m[1]) : null;
 }
 
-/** Width and height of a PNG or JPEG file, read from its header. */
+// Each finished job's own page (/gallery/<slug>, api/job.ts), for the jobs in the build's snapshot.
+// src/lib/jobs.ts has no imports, so Node runs it as is (type stripping, Node 22.18+).
+const { jobPath } = await import(pathToFileURL(join(root, 'src', 'lib', 'jobs.ts')).href);
+const snapshotFile = join(root, 'src', 'data', 'generated', 'snapshot.json');
+const snapshotRows = existsSync(snapshotFile) ? JSON.parse(readFileSync(snapshotFile, 'utf8')).gallery ?? [] : [];
+const JOB_PAGES = snapshotRows
+  .filter((r) => r.after_image_url)
+  .map((r) => jobPath({ id: String(r.id), title: (r.title ?? '').trim() || 'Refinishing project' }))
+  .filter(Boolean);
+
+/** Width and height of a PNG or JPEG file (a path or the bytes), read from its header. */
 function imageSize(file) {
-  const b = readFileSync(file);
+  const b = Buffer.isBuffer(file) ? file : readFileSync(file);
   if (b.readUInt32BE(0) === 0x89504e47) return [b.readUInt32BE(16), b.readUInt32BE(20)];
   if (b[0] === 0xff && b[1] === 0xd8) {
     let i = 2;
@@ -165,7 +175,7 @@ for (const [path, file] of PAGES) {
     if (href.startsWith('//')) continue;
     const p = href.split(/[?#]/)[0] || '/';
     if (p === '/contact') fail(where, `links to ${href}, which is a redirect`);
-    else if (!PAGES.some(([route]) => route === p) && !existsSync(join(dist, p))) fail(where, `links to ${href}, which is not a page`);
+    else if (!PAGES.some(([route]) => route === p) && !JOB_PAGES.includes(p) && !existsSync(join(dist, p))) fail(where, `links to ${href}, which is not a page`);
   }
 }
 
@@ -188,8 +198,15 @@ for (const [, id, parts] of cardSource.matchAll(/\{ id: '([\w-]+)', h1: \[([^\]]
 // Sitemap and robots.txt.
 const sitemap = existsSync(join(dist, 'sitemap.xml')) ? readFileSync(join(dist, 'sitemap.xml'), 'utf8') : '';
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
-const wantLocs = PAGES.filter(([p]) => p !== '/404').map(([p]) => (p === '/' ? `${SITE}/` : `${SITE}${p}`)).sort();
-if (JSON.stringify(locs) !== JSON.stringify(wantLocs)) fail('sitemap.xml', `lists ${locs.length} URLs; want exactly the ${wantLocs.length} canonical pages`);
+const wantLocs = [
+  ...PAGES.filter(([p]) => p !== '/404').map(([p]) => (p === '/' ? `${SITE}/` : `${SITE}${p}`)),
+  ...JOB_PAGES.map((p) => `${SITE}${p}`),
+].sort();
+if (JSON.stringify(locs) !== JSON.stringify(wantLocs)) fail('sitemap.xml', `lists ${locs.length} URLs; want exactly the ${wantLocs.length} canonical pages and job pages`);
+if (!existsSync(join(dist, 'shell', 'job.html'))) fail('dist/shell/job.html', 'missing: api/job.ts fills it in for every job page');
+else if (!/<!--job-head-->[\s\S]*<meta name="robots" content="noindex" \/>[\s\S]*<!--\/job-head-->/.test(readFileSync(join(dist, 'shell', 'job.html'), 'utf8'))) {
+  fail('dist/shell/job.html', 'the head markers or its noindex are missing');
+}
 const robotsTxt = existsSync(join(dist, 'robots.txt')) ? readFileSync(join(dist, 'robots.txt'), 'utf8') : '';
 if (!robotsTxt.includes(`Sitemap: ${SITE}/sitemap.xml`)) fail('robots.txt', 'no Sitemap line');
 if (/Disallow:\s*\/\s*$/m.test(robotsTxt)) fail('robots.txt', 'disallows the whole site');
@@ -211,9 +228,59 @@ if (server) {
     if (res.status !== status) fail(`HTTP ${path}`, `status ${res.status}, want ${status}`);
     else if (location && loc !== location) fail(`HTTP ${path}`, `redirects to ${loc}, want ${location}`);
   }
+
+  // Job pages (needs --api=stub): their own head tags in the HTML, and a 1200x630 share picture.
+  for (const path of JOB_PAGES) {
+    const where = `HTTP ${path}`;
+    const res = await fetch(server + path, { redirect: 'manual' });
+    if (res.status !== 200) {
+      fail(where, `status ${res.status}, want 200 (is the server running with --api=stub?)`);
+      continue;
+    }
+    const html = await res.text();
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+    if (canonical !== `${SITE}${path}`) fail(where, `canonical is ${canonical}`);
+    if (metaTag(html, 'name', 'robots') !== 'index, follow') fail(where, 'not indexable');
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1];
+    if (!title) fail(where, 'no title');
+    if ((html.match(/<title>/g) ?? []).length !== 1) fail(where, 'more than one <title>');
+    if (!html.includes('id="job-data"')) fail(where, 'no job data for the page');
+    for (const [attr, name] of [['property', 'og:title'], ['property', 'og:description'], ['property', 'og:url'], ['name', 'twitter:card']]) {
+      if (!metaTag(html, attr, name)) fail(where, `no ${name}`);
+    }
+    const image = metaTag(html, 'property', 'og:image') ?? '';
+    const m = image.match(/^https?:\/\/[^/]+(\/og\/jobs\/[0-9a-f]{8}-[0-9a-f]{8}\.jpg)$/);
+    if (!m) {
+      fail(where, `og:image is ${image}`);
+      continue;
+    }
+    const img = await fetch(server + m[1]);
+    const bytes = Buffer.from(await img.arrayBuffer());
+    const size = img.ok ? imageSize(bytes) : null;
+    if (!img.ok || img.headers.get('content-type') !== 'image/jpeg') fail(where, `share picture answered ${img.status} ${img.headers.get('content-type')}`);
+    else if (size?.join('x') !== '1200x630') fail(where, `share picture is ${size?.join('x')}, want 1200x630`);
+    else if (bytes.length > 300 * 1024) warn(where, `share picture is ${Math.round(bytes.length / 1024)} KB`);
+  }
+  const first = JOB_PAGES[0];
+  if (first) {
+    const id8 = first.slice(-8);
+    for (const [path, status, location] of [
+      [`/gallery/an-old-title-${id8}`, 301, first],
+      [`/gallery/${id8}`, 301, first],
+      ['/gallery/not-a-job', 404, null],
+      ['/gallery/a-deleted-job-00000000', 404, null],
+      ['/og/jobs/00000000-00000000.jpg', 404, null],
+    ]) {
+      const res = await fetch(server + path, { redirect: 'manual' });
+      const loc = res.headers.get('location');
+      if (res.status !== status) fail(`HTTP ${path}`, `status ${res.status}, want ${status}`);
+      else if (location && loc !== location) fail(`HTTP ${path}`, `redirects to ${loc}, want ${location}`);
+      else if (status === 404 && path.startsWith('/gallery/') && !(await res.text()).includes('data-page="not-found"')) fail(`HTTP ${path}`, 'not the site\'s 404 page');
+    }
+  }
 }
 
 for (const w of warns) console.log(`warn  ${w}`);
 for (const f of fails) console.log(`FAIL  ${f}`);
-console.log(`\n${PAGES.length} pages checked${server ? ' plus status codes' : ''}: ${fails.length} failures, ${warns.length} warnings.`);
+console.log(`\n${PAGES.length} pages checked${server ? ` plus status codes and ${JOB_PAGES.length} job pages` : ''}: ${fails.length} failures, ${warns.length} warnings.`);
 process.exitCode = fails.length ? 1 : 0;

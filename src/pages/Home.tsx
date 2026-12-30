@@ -9,6 +9,7 @@ import { OWNER_FACTS } from '../data/owner-facts';
 import { siteConfig, smsHref, TOWNS } from '../data/site';
 import { useGalleryItems } from '../hooks/useGalleryItems';
 import { useReviews } from '../hooks/useReviews';
+import { jobPath } from '../lib/jobs';
 import type { GalleryItem } from '../types';
 
 const hero = job('bathtub-01');
@@ -108,7 +109,7 @@ export function Home() {
         </div>
         <div className="mt-10 grid gap-10 md:grid-cols-3">
           {homeJobs(items).map((j) => (
-            <JobCard key={j.id} job={j} />
+            <JobCard key={j.id} job={j} href={jobPath(j)} />
           ))}
         </div>
       </section>

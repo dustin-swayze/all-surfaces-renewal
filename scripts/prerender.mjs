@@ -7,10 +7,15 @@
 // raw HTML. dist/404.html is the not-found page; vercel.json serves it with a
 // real 404 status now that the catch-all SPA rewrite is gone.
 //
+// Each finished job's own page (/gallery/<slug>) is sent by api/job.ts, so a
+// job approved after the build works too. This writes the shell it fills in,
+// dist/shell/job.html (the page's loading view, with markers around the head
+// tags the function replaces), and adds the jobs known now to the sitemap.
+//
 // No new dependencies: react-dom/server ships with react-dom.
 process.env.NODE_ENV = 'production';
 
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -18,7 +23,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, 'dist');
 const ssrDir = resolve(root, 'dist-ssr');
 
-const { render, ROUTES, NOT_FOUND, canonicalFor, pageFor, structuredData } = await import(
+const { render, ROUTES, NOT_FOUND, canonicalFor, pageFor, structuredData, jobPages } = await import(
   pathToFileURL(resolve(ssrDir, 'entry-server.js')).href
 );
 
@@ -105,9 +110,46 @@ for (const meta of pages) {
   const path = meta.path === '/404' ? '/__not-found__' : meta.path;
   const html = render(path);
   if (!html || html.length < 200) throw new Error(`Empty render for ${meta.path}`);
-  const page = template.replace('<!--app-head-->', head(meta, preloads(path, html))).replace('<!--app-html-->', html);
+  let page = template.replace('<!--app-head-->', head(meta, preloads(path, html))).replace('<!--app-html-->', html);
+  // Marked so a job page answered with this 404 (api/job.ts) shows it as is, rather than looking the job up.
+  if (meta === NOT_FOUND) page = page.replace('<html lang="en">', '<html lang="en" data-page="not-found">');
   writeFileSync(resolve(dist, meta.file), page);
   console.log(`[prerender] ${meta.path.padEnd(14)} -> dist/${meta.file} (${(page.length / 1024).toFixed(1)} KB)`);
+}
+
+// The job page shell. api/job.ts swaps everything between the markers for the
+// job's own title, description, canonical and share tags, and adds the job's
+// data; this version is only ever seen directly, so it is noindex.
+{
+  const path = '/gallery/__shell__';
+  const html = render(path);
+  if (!html.includes('aria-busy')) throw new Error('The job shell did not render the loading view');
+  const shellHead = [
+    '<!--job-head-->',
+    `<title>${esc(`Our work | ${'All Surfaces Renewal and Repair'}`)}</title>`,
+    '<meta name="description" content="Before and after photos of one of our jobs." />',
+    '<meta name="robots" content="noindex" />',
+    '<!--/job-head-->',
+    `<script type="application/ld+json">${jsonLd}</script>`,
+    ...preloads(path, html),
+  ].join('\n    ');
+  const page = template.replace('<!--app-head-->', shellHead).replace('<!--app-html-->', html);
+  mkdirSync(resolve(dist, 'shell'), { recursive: true });
+  writeFileSync(resolve(dist, 'shell', 'job.html'), page);
+  console.log(`[prerender] job shell      -> dist/shell/job.html (${(page.length / 1024).toFixed(1)} KB)`);
+}
+
+// Jobs known at build time go in the sitemap, after the gallery.
+{
+  const file = resolve(dist, 'sitemap.xml');
+  const xml = readFileSync(file, 'utf8');
+  const jobs = jobPages();
+  const entries = jobs
+    .map((p) => `  <url>\n    <loc>https://allsurfacefix.com${p}</loc>\n    <changefreq>yearly</changefreq>\n    <priority>0.5</priority>\n  </url>\n`)
+    .join('');
+  if (!xml.includes('</urlset>')) throw new Error('dist/sitemap.xml has no </urlset>');
+  writeFileSync(file, xml.replace('</urlset>', `${entries}</urlset>`));
+  console.log(`[prerender] sitemap.xml    +${jobs.length} job pages`);
 }
 
 rmSync(ssrDir, { recursive: true, force: true });

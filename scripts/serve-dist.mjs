@@ -5,7 +5,8 @@
 //
 // What it copies from vercel.json: every header rule (including the CSP),
 // cleanUrls (/services -> services.html, /services.html -> 308 /services),
-// trailingSlash: false (308 to the no-slash URL), the redirects, and the real
+// trailingSlash: false (308 to the no-slash URL), the redirects, the rewrites
+// (after the files, as on Vercel: /gallery/<slug> -> /api/job), and the real
 // 404 for unknown paths (dist/404.html with status 404).
 //
 // One local-only difference: `upgrade-insecure-requests` is dropped from the
@@ -16,6 +17,14 @@
 // fetch() and fake env values: validation, honeypot and timing checks all run,
 // but no request ever leaves this machine. The would-be outbound calls are
 // printed (without the key). Never point a browser at the live forms to test.
+//
+// The job pages (api/job.ts, api/job-image.ts) read gallery_items with the
+// public key; here that read is answered from the build's snapshot plus a few
+// test rows (STUB_JOB_ROWS below): a job added after the build, one with no
+// before photo, one with quotes and angle brackets in its title, and one whose
+// photo is on another site. STUB_DELETED=<id8,...> leaves jobs out, as if
+// deleted since the build; STUB_SUPABASE=down makes the read fail. Bucket
+// photos are answered with a local photo; nothing is fetched from outside.
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, relative, resolve, dirname, sep } from 'node:path';
@@ -50,6 +59,35 @@ const toRegex = (source) =>
 
 const headerRules = (vercel.headers || []).map((r) => ({ re: toRegex(r.source), headers: r.headers }));
 const redirects = (vercel.redirects || []).map((r) => ({ re: toRegex(r.source), ...r }));
+
+// Rewrites use ":name" segments, e.g. /gallery/:slug -> /api/job?slug=:slug.
+const rewrites = (vercel.rewrites || []).map((r) => {
+  const names = [];
+  const re = new RegExp(
+    `^${r.source
+      .split('/')
+      .map((part) => {
+        if (!part.startsWith(':')) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        names.push(part.slice(1));
+        return '([^/]+)';
+      })
+      .join('/')}$`,
+  );
+  return { re, names, destination: r.destination };
+});
+
+function rewrite(path) {
+  for (const r of rewrites) {
+    const m = r.re.exec(path);
+    if (!m) continue;
+    let dest = r.destination;
+    r.names.forEach((name, i) => {
+      dest = dest.split(`:${name}`).join(encodeURIComponent(decodeURIComponent(m[i + 1])));
+    });
+    return new URL(dest, 'http://localhost');
+  }
+  return null;
+}
 
 function applyHeaders(res, path) {
   for (const rule of headerRules) {
@@ -122,7 +160,7 @@ async function loadHandlers() {
   const { build } = await import('esbuild');
   const outdir = join(root, 'node_modules', '.cache', 'api-stub');
   await build({
-    entryPoints: [join(root, 'api', 'submit-quote.ts'), join(root, 'api', 'submit-review.ts')],
+    entryPoints: ['submit-quote', 'submit-review', 'job', 'job-image'].map((name) => join(root, 'api', `${name}.ts`)),
     outdir,
     bundle: true,
     platform: 'node',
@@ -134,9 +172,19 @@ async function loadHandlers() {
   // Fake values only. The real ones live in Vercel; this script never reads .env.
   process.env.INGEST_API_KEY = 'local-stub-key';
   process.env.FORMSPREE_ENDPOINT = 'https://formspree.invalid/local-stub';
+  // The real project's address (public: it is in the CSP), so the snapshot's bucket photos pass the
+  // job pages' photo check; a fake key. Reads of it are answered below, never sent.
+  const supabaseHost = JSON.stringify(vercel.headers).match(/https:\/\/[a-z0-9-]+\.supabase\.co/)?.[0];
+  process.env.SUPABASE_URL = supabaseHost ?? 'https://local-stub.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'local-stub-anon-key';
+  delete process.env.VITE_SUPABASE_URL;
+  delete process.env.VITE_SUPABASE_ANON_KEY;
   delete process.env.VERCEL_ENV;
+  const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(String(url));
+    if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return realFetch(url, init); // the page shell, 404, site photos
+    if (u.origin === process.env.SUPABASE_URL) return stubSupabase(u, init);
     let what = '';
     if (typeof init.body === 'string') {
       const body = JSON.parse(init.body);
@@ -180,7 +228,82 @@ async function loadHandlers() {
   handlers = {
     '/api/submit-quote': (await import(pathToFileURL(join(outdir, 'submit-quote.js')).href)).default,
     '/api/submit-review': (await import(pathToFileURL(join(outdir, 'submit-review.js')).href)).default,
+    '/api/job': (await import(pathToFileURL(join(outdir, 'job.js')).href)).default,
+    '/api/job-image': (await import(pathToFileURL(join(outdir, 'job-image.js')).href)).default,
   };
+}
+
+// ---------------------------------------------------------------- gallery_items (stub)
+const STUB_JOB_ROWS = [
+  {
+    id: 'feed0001-0000-4000-8000-000000000001',
+    title: 'Stub: job approved a minute ago',
+    category: 'sink',
+    description: 'A row that exists only in the local stub, added after the build.',
+    before_image_url: '/images/gallery/sink-02-before.jpg',
+    after_image_url: '/images/gallery/sink-02-after.jpg',
+  },
+  {
+    id: 'feed0002-0000-4000-8000-000000000002',
+    title: 'Stub: finished photo only',
+    category: 'bathtub',
+    description: null,
+    before_image_url: null,
+    after_image_url: '/images/gallery/showcase-03-clawfoot-red.jpg',
+  },
+  {
+    id: 'feed0003-0000-4000-8000-000000000003',
+    title: 'Stub: "Quoted" <b>bold</b> & \'single\' </title></script><script>alert(1)</script>',
+    category: 'countertop',
+    description: 'Caption with <img src=x onerror=alert(1)> and "quotes" & ampersands $& $1',
+    before_image_url: '/images/gallery/countertop-02-before.jpg',
+    after_image_url: '/images/gallery/countertop-02-after.jpg',
+  },
+  {
+    id: 'feed0004-0000-4000-8000-000000000004',
+    title: 'Stub: photo on another site',
+    category: 'other',
+    description: null,
+    before_image_url: null,
+    after_image_url: 'https://example.com/photo.jpg',
+  },
+];
+
+function stubRows() {
+  const snapFile = join(root, 'src', 'data', 'generated', 'snapshot.json');
+  const snapshot = existsSync(snapFile) ? JSON.parse(readFileSync(snapFile, 'utf8')).gallery ?? [] : [];
+  const deleted = (process.env.STUB_DELETED || '').split(',').filter(Boolean);
+  return [...snapshot, ...STUB_JOB_ROWS].filter((r) => !deleted.some((d) => String(r.id).startsWith(d)));
+}
+
+async function stubSupabase(u, init) {
+  const reply = (status, data, type = 'application/json') =>
+    new Response(type === 'application/json' ? JSON.stringify(data) : data, { status, headers: { 'Content-Type': type } });
+  if (u.pathname.startsWith('/storage/v1/object/public/asr-gallery/')) {
+    // A bucket photo: answer with one of the local photos, picked by its name.
+    const photos = readdirSync(join(dist, 'images', 'gallery')).filter((f) => f.endsWith('.jpg')).sort();
+    const pick = photos[[...u.pathname].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % photos.length];
+    console.log(`[api stub] bucket photo ${u.pathname.split('/').pop()} -> local ${pick}`);
+    return new Response(readFileSync(join(dist, 'images', 'gallery', pick)), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+  }
+  const headers = new Headers(init.headers);
+  const keyOk = headers.get('apikey') === 'local-stub-anon-key' && headers.get('authorization') === 'Bearer local-stub-anon-key';
+  console.log(`[api stub] read ${u.pathname}${u.search.replace(/select=[^&]*&?/, '')} (public key ${keyOk ? 'ok' : 'MISSING'})`);
+  if (process.env.STUB_SUPABASE === 'down') return reply(503, { message: 'stub outage' });
+  if (u.pathname !== '/rest/v1/gallery_items') return reply(404, { message: 'not stubbed' });
+  let rows = stubRows();
+  for (const [key, value] of u.searchParams) {
+    const [op, ...rest] = value.split('.');
+    const arg = rest.join('.');
+    if (key === 'select' || key === 'limit' || key === 'order') continue;
+    if (key === 'site') rows = op === 'eq' && arg === 'allsurfacefix.com' ? rows : [];
+    else if (key === 'id' && op === 'gte') rows = rows.filter((r) => String(r.id).toLowerCase() >= arg);
+    else if (key === 'id' && op === 'lte') rows = rows.filter((r) => String(r.id).toLowerCase() <= arg);
+    else if (key === 'id' && op === 'eq') rows = rows.filter((r) => String(r.id) === arg);
+    else return reply(400, { message: `filter ${key} not stubbed` });
+  }
+  const limit = Number(u.searchParams.get('limit') || 1000);
+  return reply(200, rows.slice(0, limit));
 }
 
 async function runApi(req, res, path) {
@@ -196,6 +319,12 @@ async function runApi(req, res, path) {
     res.end();
     return;
   }
+  // req.query, as @vercel/node gives it (a rewrite's own query included).
+  const query = {};
+  for (const [key, value] of (req.rewrittenUrl ?? new URL(req.url, 'http://localhost')).searchParams) {
+    query[key] = key in query ? [].concat(query[key], value) : value;
+  }
+  req.query = query;
   const chunks = [];
   for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks).toString('utf8');
@@ -247,6 +376,16 @@ const server = createServer(async (req, res) => {
 
     const file = fileFor(path);
     if (file) return sendFile(req, res, file);
+    const target = rewrite(path);
+    if (target) {
+      for (const [key, value] of url.searchParams) if (!target.searchParams.has(key)) target.searchParams.append(key, value);
+      if (target.pathname.startsWith('/api/')) {
+        req.rewrittenUrl = target;
+        return await runApi(req, res, target.pathname);
+      }
+      const rewritten = fileFor(target.pathname);
+      if (rewritten) return sendFile(req, res, rewritten);
+    }
     return sendFile(req, res, join(dist, '404.html'), 404);
   } catch (err) {
     console.error(err);
