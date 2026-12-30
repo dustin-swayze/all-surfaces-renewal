@@ -10,6 +10,7 @@ import {
   phone as phoneField,
   text,
 } from "./_lib/guard.js";
+import { QUOTE_MAX_BODY_BYTES, parsePhotos, photoNote } from "./_lib/photos.js";
 
 /**
  * POST /api/submit-quote
@@ -25,6 +26,14 @@ import {
  * 5. Forwards to Formspree → sends email notification to owner
  *    (the recipient is fixed in the Formspree form settings, never taken
  *    from user input)
+ *
+ * Photos (optional, up to 4 JPEGs the browser has already shrunk) go where
+ * QUOTE_PHOTOS_DELIVERY says (see docs/quote-photos.md):
+ *   "formspree": attached to the Formspree email (needs a Formspree plan with
+ *                file uploads; the request becomes multipart/form-data)
+ *   "ingest":    added to the lead sent to the dswayze.dev ingest endpoint
+ *   unset:       not sent anywhere; the email and lead say photos were
+ *                attached, and the response tells the form they didn't arrive
  */
 
 const CONTACT_METHODS = ["phone", "text", "email"] as const;
@@ -34,6 +43,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     name: "quote",
     limit: 5,
     windowMs: 15 * 60 * 1000,
+    maxBytes: QUOTE_MAX_BODY_BYTES,
   });
   if (!guarded) return;
   const { body } = guarded;
@@ -80,6 +90,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({ error: "Something went wrong. Please call us instead." });
   }
 
+  // ── Photos ────────────────────────────────────────────────────────────────
+  const { photos, dropped } = parsePhotos(body.photos);
+  const delivery = process.env.QUOTE_PHOTOS_DELIVERY;
+  const photosTo = photos.length > 0 && (delivery === "formspree" || delivery === "ingest") ? delivery : null;
+  const note = photoNote(photos.length, dropped, photosTo !== null);
+  let photosDelivered = false;
+
   const errors: string[] = [];
   const tasks: Promise<void>[] = [];
 
@@ -108,14 +125,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                   `Service: ${serviceType}`,
                   location ? `Location: ${location}` : null,
                   `Preferred contact: ${preferredContactMethod}`,
+                  note,
                   `\n${description}`,
                 ]
                   .filter(Boolean)
                   .join("\n"),
+                ...(photosTo === "ingest"
+                  ? {
+                      photos: photos.map((ph) => ({
+                        filename: ph.filename,
+                        contentType: ph.contentType,
+                        data: ph.base64,
+                      })),
+                    }
+                  : {}),
               }),
             }
           );
           if (!ingestRes.ok) errors.push(`ingest status ${ingestRes.status}`);
+          else if (photosTo === "ingest") photosDelivered = true;
         } catch (err) {
           errors.push(`ingest ${describeError(err)}`);
         }
@@ -144,13 +172,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             _subject: `New quote request from ${name} (${phone})`,
           };
           if (email) payload._replyto = email;
+          if (note) payload.photos = note;
 
-          const formspreeRes = await fetchWithTimeout(formspreeEndpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify(payload),
-          });
+          let formspreeRes: Response;
+          if (photosTo === "formspree") {
+            // File uploads only work as multipart/form-data. fetch sets the
+            // boundary itself, so no Content-Type header here.
+            const form = new FormData();
+            for (const [k, v] of Object.entries(payload)) form.append(k, v);
+            photos.forEach((ph, i) =>
+              form.append(`photo${i + 1}`, new Blob([ph.bytes], { type: ph.contentType }), ph.filename)
+            );
+            formspreeRes = await fetchWithTimeout(formspreeEndpoint, {
+              method: "POST",
+              headers: { Accept: "application/json" },
+              body: form,
+            });
+          } else {
+            formspreeRes = await fetchWithTimeout(formspreeEndpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify(payload),
+            });
+          }
           if (!formspreeRes.ok) errors.push(`formspree status ${formspreeRes.status}`);
+          else if (photosTo === "formspree") photosDelivered = true;
         } catch (err) {
           errors.push(`formspree ${describeError(err)}`);
         }
@@ -165,6 +211,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // Always return success to the user — partial backend failures shouldn't
-  // show an error to the customer who filled out the form.
-  return res.status(200).json({ success: true });
+  // show an error to the customer who filled out the form. "photos" lets the
+  // form say honestly whether the photos made it.
+  return res.status(200).json({
+    success: true,
+    photos: photos.length === 0 ? "none" : photosDelivered ? "sent" : "not-sent",
+  });
 }

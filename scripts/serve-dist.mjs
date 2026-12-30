@@ -137,8 +137,20 @@ async function loadHandlers() {
   delete process.env.VERCEL_ENV;
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(String(url));
-    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
-    console.log(`[api stub] would ${init.method || 'GET'} ${u.origin}${u.pathname} with`, body && Object.keys(body).join(', '));
+    let what = '';
+    if (typeof init.body === 'string') {
+      const body = JSON.parse(init.body);
+      what = Object.keys(body).join(', ');
+      if (Array.isArray(body.photos)) {
+        const kb = Math.round(body.photos.reduce((n, p) => n + String(p.data).length * 0.75, 0) / 1024);
+        what += ` (${body.photos.length} photos, ${kb} KB)`;
+      }
+    } else if (init.body instanceof FormData) {
+      const files = [...init.body.values()].filter((v) => typeof v !== 'string');
+      const kb = Math.round(files.reduce((n, f) => n + f.size, 0) / 1024);
+      what = `multipart: ${[...init.body.keys()].join(', ')} (${files.length} files, ${kb} KB)`;
+    }
+    console.log(`[api stub] would ${init.method || 'GET'} ${u.origin}${u.pathname} with`, what);
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   handlers = {

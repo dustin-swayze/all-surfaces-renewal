@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { PhotoPicker } from './PhotoPicker';
+import { blobToBase64, type ShrunkPhoto } from '../../lib/shrinkPhoto';
 import { useSearchParams } from 'react-router-dom';
 import { services } from '../../data/services';
 import { siteConfig } from '../../data/site';
@@ -67,6 +69,9 @@ export function QuoteForm() {
   const [summary, setSummary] = useState({ service: '', name: '', phone: '' });
   const [done, setDone] = useState({ first: '', phrase: '' });
   const [run, setRun] = useState(0);
+  const [photos, setPhotos] = useState<ShrunkPhoto[]>([]);
+  const [photoResult, setPhotoResult] = useState<'none' | 'sent' | 'not-sent'>('none');
+  const photoWork = useRef<Promise<unknown>[]>([]);
 
   const formRef = useRef<HTMLFormElement>(null);
   const serviceRef = useRef<HTMLSelectElement>(null);
@@ -167,6 +172,11 @@ export function QuoteForm() {
     setServerError('');
     setStatus('sending');
     try {
+      // Photos still being prepared are waited for, then sent as JPEG data.
+      await Promise.allSettled(photoWork.current);
+      const photoData = await Promise.all(
+        photos.map(async (p, i) => ({ name: `photo-${i + 1}.jpg`, type: 'image/jpeg', data: await blobToBase64(p.blob) })),
+      );
       const response = await fetch('/api/submit-quote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -180,6 +190,7 @@ export function QuoteForm() {
           preferredContactMethod: method,
           _gotcha: honeypot,
           _elapsed: Date.now() - startedAt.current,
+          ...(photoData.length > 0 ? { photos: photoData } : {}),
         }),
       });
       if (!response.ok) {
@@ -192,6 +203,8 @@ export function QuoteForm() {
         );
         return;
       }
+      const data = await response.json().catch(() => null);
+      setPhotoResult(photoData.length === 0 ? 'none' : data?.photos === 'not-sent' ? 'not-sent' : 'sent');
       finish();
     } catch {
       setStatus('idle');
@@ -217,6 +230,9 @@ export function QuoteForm() {
     setErrors({});
     setServerError('');
     setStatus('idle');
+    setPhotos([]);
+    setPhotoResult('none');
+    photoWork.current = [];
     setRun((n) => n + 1);
   }
 
@@ -254,6 +270,10 @@ export function QuoteForm() {
         </svg>
         <h2 className="mt-3 text-2xl font-semibold">Thanks, {done.first}. Your request is on its way.</h2>
         <p className="mt-2">We&rsquo;ll get back to you by {done.phrase} within one business day.</p>
+        {photoResult === 'sent' ? <p className="mt-2">Your photos came with it, so we can look at the surface first.</p> : null}
+        {photoResult === 'not-sent' ? (
+          <p className="mt-2">Your photos didn&rsquo;t come through on our side, so we may ask you to send them another way.</p>
+        ) : null}
         <button type="button" onClick={reset} className="btn btn-ghost mt-5 text-[var(--brand)]">
           Send another request
         </button>
@@ -361,6 +381,14 @@ export function QuoteForm() {
             aria-describedby={describedBy('description', pid('description-hint'))}
           />
         </div>
+        {__QUOTE_PHOTOS__ ? (
+          <PhotoPicker
+            id={pid('photos')}
+            photos={photos}
+            onChange={setPhotos}
+            onWork={(job) => photoWork.current.push(job)}
+          />
+        ) : null}
       </fieldset>
 
       <fieldset className="step-panel" hidden={step !== 2}>
@@ -448,6 +476,13 @@ export function QuoteForm() {
           <h3 className="text-lg font-semibold">What we will send</h3>
           <dl className="mt-3 grid gap-3 text-[0.95rem]">
             <SummaryRow label="Service" value={summary.service} onChange={() => goTo(1, 'back')} />
+            {photos.length > 0 ? (
+              <SummaryRow
+                label="Photos"
+                value={photos.length === 1 ? '1 photo' : `${photos.length} photos`}
+                onChange={() => goTo(1, 'back')}
+              />
+            ) : null}
             <SummaryRow label="Name" value={summary.name} onChange={() => goTo(2, 'back')} />
             <SummaryRow label="Phone" value={summary.phone} onChange={() => goTo(2, 'back')} />
           </dl>

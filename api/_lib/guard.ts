@@ -87,6 +87,8 @@ export interface GuardOptions {
   /** Max requests per IP per window (per warm instance). */
   limit: number;
   windowMs: number;
+  /** Largest body this route accepts. Defaults to MAX_BODY_BYTES. */
+  maxBytes?: number;
 }
 
 export interface GuardResult {
@@ -117,8 +119,9 @@ export function guardRequest(
     return null;
   }
 
+  const maxBytes = opts.maxBytes ?? MAX_BODY_BYTES;
   const declaredLength = Number(req.headers["content-length"] || 0);
-  if (declaredLength > MAX_BODY_BYTES) {
+  if (declaredLength > maxBytes) {
     res.status(413).json({ error: "Request too large" });
     return null;
   }
@@ -148,7 +151,7 @@ export function guardRequest(
     res.status(400).json({ error: "Invalid request body" });
     return null;
   }
-  if (JSON.stringify(body).length > MAX_BODY_BYTES) {
+  if (JSON.stringify(body).length > maxBytes) {
     res.status(413).json({ error: "Request too large" });
     return null;
   }

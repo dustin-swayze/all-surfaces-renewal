@@ -203,6 +203,58 @@ const focused = (page) =>
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- quote photos (stub API)
+// Only when the build shows the photo field (VITE_QUOTE_PHOTOS=on). PHOTOS is a
+// comma list of local JPEG paths; the first should be a full-size phone photo.
+if (process.env.PHOTOS) {
+  const files = process.env.PHOTOS.split(',');
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
+  const input = page.locator('input[type="file"]');
+  if ((await input.count()) === 0) {
+    check('quote photos: the field is on in this build', false, 'build with VITE_QUOTE_PHOTOS=on');
+  } else {
+    await input.setInputFiles(files);
+    await page.waitForFunction((n) => document.querySelectorAll('.photo-list img').length === n, files.length, { timeout: 15000 }).catch(() => {});
+    const shown = await page.locator('.photo-list img').count();
+    check('quote photos: each picked photo shows a preview', shown === files.length, `${shown} of ${files.length}`);
+    check('quote photos: the field says how many', /of 4 photos added/.test(await page.locator('[id$="photos-note"]').textContent()));
+    await axe(page, 'quote step 1 with photos');
+    await page.locator('.photo-remove').last().click();
+    check('quote photos: Remove takes one away', (await page.locator('.photo-list img').count()) === files.length - 1);
+    check('quote photos: focus stays in the photo field', /input/.test((await focused(page)).split('|')[0]), await focused(page));
+    const service = page.locator('select[name="service"]');
+    await service.selectOption((await service.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean)))[0]);
+    await page.fill('textarea[name="description"]', 'Test only: photo check.');
+    const cont = page.locator('button', { hasText: /^Continue$/ });
+    await cont.click();
+    await page.fill('input[name="name"]', 'Test Person');
+    await page.fill('input[name="phone"]', '423-555-0100');
+    await page.fill('input[name="city"]', 'Johnson City');
+    await cont.click();
+    const row = await page.locator('dt', { hasText: 'Photos' }).count();
+    check('quote photos: the summary lists the photos', row === 1);
+    const reqP = page.waitForRequest((r) => r.url().endsWith('/api/submit-quote'));
+    const resP = page.waitForResponse((r) => r.url().endsWith('/api/submit-quote'), { timeout: 15000 });
+    await page.locator('button[type="submit"]').click();
+    const req = await reqP;
+    const res = await resP.catch(() => null);
+    const raw = req.postData() || '';
+    const sent = JSON.parse(raw);
+    const bytes = sent.photos.map((p) => Math.round(p.data.length * 0.75));
+    check('quote photos: the request carries the photos', sent.photos.length === files.length - 1, `${sent.photos.length} photos, ${bytes.map((b) => Math.round(b / 1024) + ' KB').join(', ')}`);
+    check('quote photos: every photo was shrunk under 650 KB', bytes.every((b) => b <= 650_000));
+    check('quote photos: the whole request is under 4.5 MB', raw.length < 4_500_000, `${Math.round(raw.length / 1024)} KB`);
+    const json = res ? await res.json() : null;
+    check('quote photos: the server reports the photos sent', json?.photos === 'sent', JSON.stringify(json));
+    await page.waitForSelector('[role="status"]', { timeout: 5000 }).catch(() => null);
+    const done = (await page.locator('[role="status"]').first().textContent().catch(() => '')) || '';
+    check('quote photos: the thank-you mentions the photos', /photos came with it/.test(done), done.trim().slice(0, 80));
+  }
+  check('no script errors (quote photos)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 // ---------------------------------------------------------------- review form (stub API)
 {
   const { ctx, page, errors } = await newPage();

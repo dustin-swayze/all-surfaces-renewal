@@ -18,3 +18,5 @@ interface ImportMeta {
 
 /** Set in vite.config.ts at build time. */
 declare const __BUILD_YEAR__: string;
+/** Set in vite.config.ts at build time: show the photo field on the quote form. */
+declare const __QUOTE_PHOTOS__: boolean;
