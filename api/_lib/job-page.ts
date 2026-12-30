@@ -451,7 +451,7 @@ export async function renderJobPage(opts: {
   }
 
   const shell = await ownPage(origin, "/shell/job", cookie, fetchImpl);
-  const body = (shell && fillShell(shell, job, origin)) ?? fallbackPage(job, origin);
+  const filled = shell && fillShell(shell, job, origin);
   return {
     status: 200,
     headers: {
@@ -459,8 +459,9 @@ export async function renderJobPage(opts: {
       // Edge-cached for 5 minutes, and never served stale after that: a job approved by email
       // shows within 5 minutes with no rebuild, and a job taken down (the approval page's Undo
       // deletes the row and its photos) is gone within the same 5.
-      "Cache-Control": "public, max-age=0, s-maxage=300",
+      // The plain fallback page isn't kept at all, so the full page returns as soon as it can.
+      "Cache-Control": filled ? "public, max-age=0, s-maxage=300" : "no-store",
     },
-    body,
+    body: filled || fallbackPage(job, origin),
   };
 }

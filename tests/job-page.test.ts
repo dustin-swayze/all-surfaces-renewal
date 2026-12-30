@@ -217,6 +217,24 @@ test('without the shell the page still carries the link preview tags', async () 
   assert.match(page.body, /og:image" content="https:\/\/allsurfacefix\.com\/og\/jobs\//, 'an unknown host never becomes the picture address');
 });
 
+test('the plain fallback job page is not cached', async () => {
+  // No shell at all, and a shell without the head markers.
+  for (const shell of [new Response('nope', { status: 404 }), new Response('<html><body>no markers</body></html>')]) {
+    clearPageCache();
+    const rows = fakeFetch([ROW]);
+    const page = await renderJobPage({
+      slug: jobSlug(ROW),
+      env: ENV,
+      headers: HEADERS,
+      fetchImpl: (async (input, init) => (String(input).endsWith('/shell/job') ? shell : rows(input, init))) as typeof fetch,
+    });
+    assert.equal(page.status, 200);
+    assert.equal(page.headers['Cache-Control'], 'no-store');
+    assert.ok(page.body.includes('See this job in our gallery'));
+  }
+  clearPageCache();
+});
+
 test('the page preloads its photos with the same srcset and sizes the page uses', async () => {
   // Same rules as src/lib/images.ts, for every original photo, the v2 uploads and older uploads.
   const urls = [
