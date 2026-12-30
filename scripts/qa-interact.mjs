@@ -194,7 +194,12 @@ let farJob = '';
   await page.waitForTimeout(400);
   const note = ((await page.locator('dialog[open] [aria-live]').textContent()) || '').trim();
   const clip = await page.evaluate(() => navigator.clipboard.readText()).catch((e) => `(clipboard: ${e.message})`);
-  check('share: with no share sheet, the job link is copied', /Link copied/.test(note) && clip === `${BASE}/gallery?job=${farJob}`, `${note} | ${clip}`);
+  const pageHref = await page.locator(`.job[data-job="${farJob}"] a.job-title-link`).getAttribute('href').catch(() => null);
+  check(
+    "share: with no share sheet, the job's own page link is copied",
+    /Link copied/.test(note) && !!pageHref && clip === `${BASE}${pageHref}`,
+    `${note} | ${clip}`,
+  );
   await page.locator('dialog[open] button', { hasText: 'Close' }).click();
   await page.waitForTimeout(600);
   const opener = page.locator(`.job[data-job="${farJob}"] .job-open`);
@@ -218,6 +223,158 @@ let farJob = '';
   check('services to gallery: the Bathtubs filter is on', /Bathtubs/.test(await pressedChip(page)), await pressedChip(page));
   check('services to gallery: and it shows that many jobs', (await page.locator('.job').count()) === n, `${await page.locator('.job').count()} vs ${n}`);
   check('no script errors (services to gallery)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- job pages (api/job.ts)
+// The stub server answers the job pages' database read from the build's
+// snapshot plus test rows (scripts/serve-dist.mjs): feed0001 was "approved
+// after the build", feed0002 has no before photo, feed0003 has quotes and
+// angle brackets in its title. 0badf00d is a job that doesn't exist.
+const head = (page) =>
+  page.evaluate(() => ({
+    title: document.title,
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content'),
+    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? null,
+    image: document.querySelector('meta[property="og:image"]')?.getAttribute('content') ?? '',
+  }));
+const h1 = async (page) => ((await page.locator('h1').first().textContent()) || '').trim();
+const BRAND = 'All Surfaces Renewal and Repair';
+// A page answered with a 404 makes Chrome log one console line for the page itself; anything else is a real error.
+const besides404 = (errors) => {
+  const doc = errors.filter((e) => /status of 404 \(Not Found\)/.test(e));
+  return [...doc.slice(1), ...errors.filter((e) => !doc.includes(e))];
+};
+let firstJob = null;
+{
+  // From the gallery: a card's title opens its page (in the site, no reload).
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
+  const links = await page.locator('a.job-title-link').evaluateAll((as) => as.map((a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })));
+  firstJob = links[0];
+  check('job pages: every gallery card links to its own page', links.length === (await page.locator('.job').count()) && links.every((l) => /^\/gallery\/[a-z0-9-]+-[0-9a-f]{8}$/.test(l.href)), `${links.length} links`);
+  await page.locator('a.job-title-link').first().click();
+  await page.waitForURL(`**${firstJob.href}`);
+  await page.waitForFunction((t) => document.querySelector('h1')?.textContent?.trim() === t, firstJob.text, { timeout: 5000 }).catch(() => {});
+  check('job page: a card title opens the job in the site', (await h1(page)) === firstJob.text, await h1(page));
+  check('job page: in-site, the tab title follows', (await head(page)).title === `${firstJob.text} | ${BRAND}`, (await head(page)).title);
+  await page.goBack();
+  await page.waitForURL('**/gallery');
+  await page.locator('.job-open').first().click();
+  await page.waitForSelector('dialog[open]', { timeout: 5000 });
+  await page.locator('dialog[open] a', { hasText: "Open this job's page" }).click();
+  await page.waitForURL(`**${firstJob.href}`);
+  await page.waitForFunction((t) => document.querySelector('h1')?.textContent?.trim() === t, firstJob.text, { timeout: 5000 }).catch(() => {});
+  check('job page: the lightbox links to the job page too', (await page.locator('dialog[open]').count()) === 0 && (await h1(page)) === firstJob.text);
+  check('no script errors (gallery to job page)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+if (firstJob) {
+  // Loaded straight from a link: what a crawler and a visitor get.
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  const res = await page.goto(`${BASE}${firstJob.href}`, { waitUntil: 'networkidle' });
+  const raw = await res.text();
+  check('job page: known job answers 200 with its title in the HTML', res.status() === 200 && raw.includes(`<title>`) && raw.includes(`property="og:title"`), `${res.status()}`);
+  const tags = await head(page);
+  check('job page: its own head tags', tags.title === `${firstJob.text} | ${BRAND}` && tags.robots === 'index, follow' && tags.canonical === `https://allsurfacefix.com${firstJob.href}` && /\/og\/jobs\/[0-9a-f]{8}-[0-9a-f]{8}\.jpg$/.test(tags.image), JSON.stringify(tags));
+  check('job page: the job shows, with the slider', (await h1(page)) === firstJob.text && (await page.locator('.ba-frame').count()) === 1, await h1(page));
+  const quote = await page.locator('a', { hasText: 'Get a quote for one like this' }).getAttribute('href');
+  check('job page: quote link picks the service', /^\/quote\?service=[a-z-]+$/.test(quote || ''), quote);
+  check('job page: a link to the next job, none to a previous one (first job)', (await page.locator('nav[aria-label="More of our work"] a', { hasText: 'Next job' }).count()) === 1 && (await page.locator('nav[aria-label="More of our work"] a', { hasText: 'Previous job' }).count()) === 0);
+  await axe(page, 'job page (desktop)');
+  // A computer: the share button offers copy link and Facebook.
+  await page.locator('button', { hasText: 'Share this job' }).click();
+  const fb = await page.locator('a', { hasText: 'Share on Facebook' }).getAttribute('href').catch(() => null);
+  check('job page share (computer): Facebook link carries the page address', fb === `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(BASE + firstJob.href)}`, fb);
+  await page.locator('button', { hasText: 'Copy link' }).click();
+  await page.waitForTimeout(300);
+  const clip = await page.evaluate(() => navigator.clipboard.readText()).catch((e) => `(clipboard: ${e.message})`);
+  check('job page share (computer): Copy link copies the page address', clip === BASE + firstJob.href, clip);
+  await axe(page, 'job page with the share choices open');
+  const nextTitle = ((await page.locator('nav[aria-label="More of our work"] a').last().locator('span').last().textContent()) || '').trim();
+  await page.locator('nav[aria-label="More of our work"] a').last().click();
+  await page.waitForFunction((t) => document.querySelector('h1')?.textContent?.trim() === t, nextTitle, { timeout: 5000 }).catch(() => {});
+  check('job page: Next job goes to the next job', (await h1(page)) === nextTitle && /\/gallery\/[a-z0-9-]+$/.test(new URL(page.url()).pathname) && page.url() !== BASE + firstJob.href, `${await h1(page)}`);
+  check('job page: and the tab title follows', (await head(page)).title === `${nextTitle} | ${BRAND}`);
+  await page.locator('a', { hasText: 'Get a quote for one like this' }).click();
+  await page.waitForURL(/\/quote\?service=/);
+  const want = new URL(page.url()).searchParams.get('service');
+  await page.waitForFunction((v) => document.querySelector('select[name="service"]')?.value === v, want, { timeout: 5000 }).catch(() => {});
+  check('job page: the quote form opens with that service picked', (await page.locator('select[name="service"]').inputValue()) === want, want);
+  check('no script errors (job page from a link)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+{
+  // A job approved a minute ago (not in the build), on a phone with a share sheet.
+  const { ctx, page, errors } = await newPage({ isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => {
+    window.__shared = null;
+    Object.defineProperty(Navigator.prototype, 'share', { value: async (d) => { window.__shared = d; }, configurable: true });
+  });
+  const res = await page.goto(`${BASE}/gallery/stub-job-approved-a-minute-ago-feed0001`, { waitUntil: 'networkidle' });
+  check('job page (new job): answers 200', res.status() === 200, `${res.status()}`);
+  check('job page (new job): shows it with no rebuild', (await h1(page)) === 'Stub: job approved a minute ago' && (await page.locator('.ba-frame').count()) === 1, await h1(page));
+  check('job page (new job): its quote link picks Sink repair', (await page.locator('a', { hasText: 'Get a quote for one like this' }).getAttribute('href')) === '/quote?service=sink-repair');
+  await axe(page, 'job page (phone)');
+  await page.locator('button', { hasText: 'Share this job' }).click();
+  await page.waitForTimeout(300);
+  const shared = await page.evaluate(() => window.__shared);
+  check('job page share (phone): opens the share sheet with the page address', shared?.url === `${BASE}/gallery/stub-job-approved-a-minute-ago-feed0001` && shared?.title === 'Stub: job approved a minute ago', JSON.stringify(shared));
+  check('job page share (phone): no copy/Facebook menu as well', (await page.locator('a', { hasText: 'Share on Facebook' }).count()) === 0);
+  check('no script errors (new job page)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+{
+  // No before photo: the single photo, labelled, no slider.
+  const { ctx, page, errors } = await newPage();
+  const res = await page.goto(`${BASE}/gallery/stub-finished-photo-only-feed0002`, { waitUntil: 'networkidle' });
+  check('job page (no before): answers 200', res.status() === 200, `${res.status()}`);
+  check('job page (no before): one photo, labelled Finished, no slider', (await page.locator('.ba-frame').count()) === 0 && (await page.locator('main .photo img').count()) === 1 && /Finished/.test((await page.locator('main .photo .photo-label').textContent().catch(() => '')) || ''));
+  check('job page (no before): no "drag to compare" help', (await page.locator('.ba-help').count()) === 0);
+  check('job page (no before): no caption, a plain description in the head', /^Photos of a bathtub job by /.test((await page.locator('meta[name="description"]').getAttribute('content')) || ''));
+  check('no script errors (no-before job page)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+{
+  // Quotes and angle brackets in the title: shown as text, never run, and the old address redirects.
+  const { ctx, page, errors } = await newPage();
+  const dialogs = [];
+  page.on('dialog', (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  const res = await page.goto(`${BASE}/gallery/an-old-title-feed0003`, { waitUntil: 'networkidle' });
+  const nasty = `Stub: "Quoted" <b>bold</b> & 'single' </title></script><script>alert(1)</script>`;
+  check('job page (odd title): an old address lands on the current one', res.status() === 200 && new URL(page.url()).pathname === '/gallery/stub-quoted-b-bold-b-and-single-title-script-feed0003', page.url());
+  check('job page (odd title): the title shows exactly as typed', (await h1(page)) === nasty && (await page.locator('h1 b').count()) === 0, await h1(page));
+  check('job page (odd title): the tab title too', (await head(page)).title === `${nasty} | ${BRAND}`);
+  check('job page (odd title): nothing in it ran', dialogs.length === 0 && (await page.locator('main img[src="x"]').count()) === 0, dialogs.join(' | '));
+  check('no script errors (odd title job page)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+{
+  // A job that isn't there (never added, or deleted): the site's 404 page, with a 404 status.
+  const { ctx, page, errors } = await newPage();
+  const res = await page.goto(`${BASE}/gallery/a-deleted-job-0badf00d`, { waitUntil: 'networkidle' });
+  check('job page (missing): a real 404', res.status() === 404, `${res.status()}`);
+  check('job page (missing): the 404 page shows, not a broken job page', /isn.t here/.test(await h1(page)) && (await head(page)).robots === 'noindex' && /^Page Not Found/.test((await head(page)).title), await h1(page));
+  await page.locator('a', { hasText: 'See our work' }).click();
+  await page.waitForURL('**/gallery');
+  await page.locator('a.job-title-link').first().click();
+  await page.waitForFunction(() => !/isn.t here/.test(document.querySelector('h1')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  check('job page (missing): after it, other job pages still open', !/isn.t here/.test(await h1(page)) && /\/gallery\/[a-z0-9-]+$/.test(page.url()), await h1(page));
+  check('no script errors (missing job page)', besides404(errors).length === 0, besides404(errors).join(' | '));
+  await ctx.close();
+}
+if (process.env.DELETED_BASE && process.env.DELETED_JOB) {
+  // Deleted since the build (a second stub with STUB_DELETED): the server's 404 wins over the build's list.
+  const { ctx, page, errors } = await newPage();
+  const res = await page.goto(`${process.env.DELETED_BASE}${process.env.DELETED_JOB}`, { waitUntil: 'networkidle' });
+  check('job page (deleted since the build): a real 404', res.status() === 404, `${res.status()}`);
+  check('job page (deleted since the build): the 404 page stays, though the build still lists it', /isn.t here/.test(await h1(page)), await h1(page));
+  check('no script errors (deleted job page)', besides404(errors).length === 0, besides404(errors).join(' | '));
   await ctx.close();
 }
 
@@ -388,9 +545,17 @@ if (process.env.PHOTOS) {
     // The server quietly drops forms sent within 2.5 s of appearing (a bot check);
     // with two steps a script can get there sooner, a person can't.
     await page.waitForTimeout(2600);
+    // Held back 1.5 s in the browser, so the button's sending label can be read.
+    await page.route('**/api/submit-quote', async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    });
     const reqP = page.waitForRequest((r) => r.url().endsWith('/api/submit-quote'));
-    const resP = page.waitForResponse((r) => r.url().endsWith('/api/submit-quote'), { timeout: 15000 });
+    const resP = page.waitForResponse((r) => r.url().endsWith('/api/submit-quote'), { timeout: 20000 });
     await page.locator('button[type="submit"]').click();
+    await page.waitForTimeout(400);
+    const sendingLabel = ((await page.locator('button[type="submit"]').textContent().catch(() => '')) || '').trim();
+    check('quote photos: while sending, the button says it is sending the photos', sendingLabel === 'Sending your photos…', sendingLabel);
     const req = await reqP;
     const res = await resP.catch(() => null);
     const raw = req.postData() || '';

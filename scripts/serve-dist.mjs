@@ -158,7 +158,7 @@ function fileFor(path) {
 let handlers = null;
 async function loadHandlers() {
   const { build } = await import('esbuild');
-  const outdir = join(root, 'node_modules', '.cache', 'api-stub');
+  const outdir = join(root, 'node_modules', '.cache', `api-stub-${port}`); // one per server, so two can start at once
   await build({
     entryPoints: ['submit-quote', 'submit-review', 'job', 'job-image'].map((name) => join(root, 'api', `${name}.ts`)),
     outdir,

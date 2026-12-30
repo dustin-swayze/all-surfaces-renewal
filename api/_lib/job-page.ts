@@ -301,9 +301,15 @@ export function previewCookie(cookie: string | string[] | undefined): string | n
   return m ? m[1] : null;
 }
 
-const pageCache = new Map<string, string>();
+const pageCache = new Map<string, { html: string; at: number }>();
+const PAGE_CACHE_MS = 60_000;
 
-/** The build's page (shell or 404) from this deployment. Kept per warm instance: it can't change within a deployment. */
+/**
+ * The build's page (shell or 404), fetched from the site itself. Kept for a
+ * minute per warm instance: long enough to save a fetch per visitor, short
+ * enough that after a deploy or a rollback it never points at script files
+ * the site no longer has.
+ */
 export async function ownPage(
   origin: string | null,
   path: string,
@@ -313,7 +319,7 @@ export async function ownPage(
   if (!origin) return null;
   const key = `${origin}${path}`;
   const hit = pageCache.get(key);
-  if (hit) return hit;
+  if (hit && Date.now() - hit.at < PAGE_CACHE_MS) return hit.html;
   try {
     const res = await fetchImpl(key, {
       headers: cookie ? { cookie } : {},
@@ -321,7 +327,7 @@ export async function ownPage(
     });
     const html = await res.text();
     if (!html.includes("</body>")) return null;
-    if (res.ok || path === "/404") pageCache.set(key, html);
+    if (res.ok || path === "/404") pageCache.set(key, { html, at: Date.now() });
     return html;
   } catch {
     return null;
