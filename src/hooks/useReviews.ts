@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { selectRows, supabaseEnabled } from '../lib/supabase';
 import { snapshotReviews, type DbReview } from '../data/snapshot';
+import { sameRows } from '../lib/same-rows';
 import type { Review } from '../types';
 
 /** Map a reviews row to the shape the UI uses. Rows with no text are skipped. */
@@ -58,11 +59,7 @@ export function useReviews(): UseReviewsResult {
         setPending(false);
         const live = mapRows(rows);
         if (live.length === 0) return;
-        setReviews((prev) =>
-          prev.length === live.length && prev.every((r, i) => r.id === live[i].id && r.text === live[i].text)
-            ? prev
-            : live,
-        );
+        setReviews((prev) => (sameRows(prev, live) ? prev : live));
       })
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return;

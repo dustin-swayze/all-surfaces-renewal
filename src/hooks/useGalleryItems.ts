@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useHydrating } from '../lib/hydration';
+import { sameRows } from '../lib/same-rows';
 import { selectRows, supabaseEnabled } from '../lib/supabase';
 import { galleryItems as staticItems } from '../data/galleryItems';
 import { snapshotGallery, type DbGalleryItem } from '../data/snapshot';
@@ -67,7 +68,7 @@ export function useGalleryItems(): UseGalleryItemsResult {
         const live = mapRows(rows);
         if (live.length === 0) return;
         latest = live;
-        setItems((prev) => (sameIds(prev, live) ? prev : live));
+        setItems((prev) => (sameRows(prev, live) ? prev : live));
       })
       .catch((err: unknown) => {
         if (!ctrl.signal.aborted) setError(err instanceof Error ? err.message : String(err));
@@ -78,9 +79,4 @@ export function useGalleryItems(): UseGalleryItemsResult {
   return { items, error };
 }
 
-function sameIds(a: GalleryItem[], b: GalleryItem[]) {
-  return (
-    a.length === b.length &&
-    a.every((x, i) => x.id === b[i].id && x.afterImage === b[i].afterImage && x.title === b[i].title)
-  );
-}
+
