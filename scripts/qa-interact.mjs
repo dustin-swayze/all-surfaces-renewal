@@ -865,6 +865,45 @@ if (process.env.PHOTOS) {
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- quote photos added just before Send
+// Both steps filled, back to the first, photos added, then Continue and Send at once,
+// while the photos may still be being prepared: they go with the request, or the page
+// says they didn't make it. Never a "thank you" that quietly leaves them out.
+if (process.env.PHOTOS) {
+  const files = process.env.PHOTOS.split(',').slice(0, 3);
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
+  if ((await page.locator('input[type="file"]').count()) > 0) {
+    const service = page.locator('select[name="service"]');
+    await service.selectOption((await service.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean)))[0]);
+    await page.fill('textarea[name="description"]', 'Test only: photos added just before sending.');
+    await page.locator('button', { hasText: /^Continue$/ }).click();
+    await page.fill('input[name="name"]', 'Test Person');
+    await page.fill('input[name="phone"]', '423-555-0100');
+    await page.fill('input[name="city"]', 'Johnson City');
+    await page.waitForTimeout(2600); // the server's check for forms sent within 2.5 s
+    await page.locator('button', { hasText: /^Back$/ }).click();
+    const reqP = page.waitForRequest((r) => r.url().endsWith('/api/submit-quote'), { timeout: 30000 });
+    const resP = page.waitForResponse((r) => r.url().endsWith('/api/submit-quote'), { timeout: 30000 });
+    await page.locator('input[type="file"]').setInputFiles(files);
+    const ready = await page.locator('.photo-list img').count();
+    await page.locator('button', { hasText: /^Continue$/ }).click();
+    await page.locator('button[type="submit"]').click();
+    const req = await reqP.catch(() => null);
+    const res = await resP.catch(() => null);
+    const carried = req ? (JSON.parse(req.postData() || '{}').photos || []).length : -1;
+    await page.waitForSelector('[role="status"]', { timeout: 10000 }).catch(() => null);
+    const done = ((await page.locator('[role="status"]').first().textContent().catch(() => '')) || '').trim();
+    check(
+      "quote photos added just before Send: they go with the request, or the page says they didn't",
+      res?.status() === 200 && (carried === files.length ? /photos came with it/.test(done) : /photos didn.t come through/.test(done)),
+      `${ready} of ${files.length} ready when Continue was pressed, ${carried} sent: "${done.slice(0, 70)}"`,
+    );
+  }
+  check('no script errors (photos just before Send)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 // ---------------------------------------------------------------- review form (stub API)
 {
   const { ctx, page, errors } = await newPage();
