@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { JobCard } from '../components/gallery/JobCard';
 import { BeforeAfter, fitFrame } from '../components/motion/BeforeAfter';
-import { altFor } from '../data/galleryItems';
+import { altFor, CATEGORY_LABELS } from '../data/galleryItems';
 import { siteConfig } from '../data/site';
 import type { DbGalleryItem } from '../data/snapshot';
 import { mapGalleryRow, useGalleryItems } from '../hooks/useGalleryItems';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { imgAttrs } from '../lib/images';
-import { hasJobPage, idPrefixFromSlug, jobPath, SERVICE_FOR_CATEGORY, TYPE_FOR_CATEGORY } from '../lib/jobs';
+import { hasJobPage, idPrefixFromSlug, jobPath, moreLike, SERVICE_FOR_CATEGORY, TYPE_FOR_CATEGORY } from '../lib/jobs';
 import { selectRows, supabaseEnabled } from '../lib/supabase';
 import { NOT_FOUND, type RouteMeta } from '../routes';
 import type { GalleryItem } from '../types';
@@ -61,6 +62,12 @@ function describe(job: GalleryItem): string {
   if (job.description) return job.description.length > 200 ? `${job.description.slice(0, 197).trimEnd()}…` : job.description;
   const kind = job.category === 'other' ? 'refinishing job' : `${TYPE_FOR_CATEGORY[job.category].toLowerCase()} job`;
   return `${job.beforeImage ? 'Before and after photos of' : 'Photos of'} a ${kind} by ${siteConfig.name}.`;
+}
+
+/** "More bathtubs", "More countertops"…; "More other surfaces" would read oddly. */
+function moreHeading(category: GalleryItem['category']): string {
+  const label = CATEGORY_LABELS[category];
+  return category === 'other' || !label ? 'More jobs like this' : `More ${label.toLowerCase()}`;
 }
 
 /**
@@ -124,6 +131,37 @@ export function Job() {
   usePageMeta(meta);
 
   const list = useMemo(() => items.filter((j) => hasJobPage(j.id)), [items]);
+  const more = useMemo(() => (state.kind === 'job' ? moreLike(state.job, list) : []), [state, list]);
+
+  // The "More" cards keep their frames from the start (nothing moves), but their photos wait
+  // for this job's own photos, or 4 s, so they can't slow down what the page is for.
+  const photoRef = useRef<HTMLDivElement>(null);
+  const [photoShown, setPhotoShown] = useState(false);
+  const shownId = state.kind === 'job' ? state.job.id : null;
+  useEffect(() => {
+    setPhotoShown(false);
+    if (!shownId) return;
+    let live = true;
+    const show = () => {
+      if (live) setPhotoShown(true);
+    };
+    const timer = window.setTimeout(show, 4000);
+    const imgs = [...(photoRef.current?.querySelectorAll('img') ?? [])];
+    void Promise.all(
+      imgs.map((img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise<void>((done) => {
+              img.addEventListener('load', () => done(), { once: true });
+              img.addEventListener('error', () => done(), { once: true });
+            }),
+      ),
+    ).then(show);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [shownId]);
 
   if (state.kind === 'missing') return <NotFound />;
   const job = state.kind === 'job' ? state.job : null;
@@ -143,7 +181,10 @@ export function Job() {
           <p className="tag">{job ? (TYPE_FOR_CATEGORY[job.category] ?? 'Other surface') : 'Our work'}</p>
           <h1 className="text-[2rem] font-semibold leading-tight sm:text-5xl">{job ? job.title : 'One of our jobs'}</h1>
         </div>
-        <div className={`lg:col-start-1 lg:row-span-2 lg:row-start-1 ${job ? (FIT_HEIGHT[aspectFor(job.afterImage)] ?? '') : ''}`}>
+        <div
+          ref={photoRef}
+          className={`lg:col-start-1 lg:row-span-2 lg:row-start-1 ${job ? (FIT_HEIGHT[aspectFor(job.afterImage)] ?? '') : ''}`}
+        >
           {!job ? (
             <div className="aspect-[4/3] w-full rounded bg-[#e8e3d9]" />
           ) : job.beforeImage ? (
@@ -217,6 +258,19 @@ export function Job() {
             </Link>
           ) : null}
         </nav>
+      ) : null}
+
+      {job && more.length ? (
+        <section aria-labelledby="more-h" className="mt-12 border-t border-[var(--line)] pt-8">
+          <h2 id="more-h" className="text-2xl sm:text-3xl">
+            {moreHeading(job.category)}
+          </h2>
+          <div className="mt-6 grid gap-10 md:grid-cols-3">
+            {more.map((j) => (
+              <JobCard key={j.id} job={j} href={jobPath(j)} hold={!photoShown} />
+            ))}
+          </div>
+        </section>
       ) : null}
     </article>
   );

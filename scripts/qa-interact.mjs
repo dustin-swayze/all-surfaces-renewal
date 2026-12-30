@@ -331,7 +331,9 @@ if (firstJob) {
   const { ctx, page, errors } = await newPage();
   const res = await page.goto(`${BASE}/gallery/stub-finished-photo-only-feed0002`, { waitUntil: 'networkidle' });
   check('job page (no before): answers 200', res.status() === 200, `${res.status()}`);
-  check('job page (no before): one photo, labelled Finished, no slider', (await page.locator('.ba-frame').count()) === 0 && (await page.locator('main .photo img').count()) === 1 && /Finished/.test((await page.locator('main .photo .photo-label').textContent().catch(() => '')) || ''));
+  // The job's own photo, not the "More …" cards under it.
+  const own = 'main .photo:not([aria-labelledby="more-h"] .photo)';
+  check('job page (no before): one photo, labelled Finished, no slider', (await page.locator('.ba-frame').count()) === 0 && (await page.locator(`${own} img`).count()) === 1 && /Finished/.test((await page.locator(`${own} .photo-label`).textContent().catch(() => '')) || ''));
   check('job page (no before): no "drag to compare" help', (await page.locator('.ba-help').count()) === 0);
   check('job page (no before): no caption, a plain description in the head', /^Photos of a bathtub job by /.test((await page.locator('meta[name="description"]').getAttribute('content')) || ''));
   check('no script errors (no-before job page)', errors.length === 0, errors.join(' | '));
@@ -375,6 +377,37 @@ if (process.env.DELETED_BASE && process.env.DELETED_JOB) {
   check('job page (deleted since the build): a real 404', res.status() === 404, `${res.status()}`);
   check('job page (deleted since the build): the 404 page stays, though the build still lists it', /isn.t here/.test(await h1(page)), await h1(page));
   check('no script errors (deleted job page)', besides404(errors).length === 0, besides404(errors).join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- more of the same kind, under a job
+{
+  // Up to three more jobs of the first job's kind, each to its own page, and their photos only
+  // after the job's own photos have arrived (they must not slow the page down).
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await page.goto(`${BASE}${firstJob.href}`, { waitUntil: 'networkidle' });
+  const tag = ((await page.locator('article p.tag').first().textContent()) || '').trim();
+  const more = page.locator('section[aria-labelledby="more-h"]');
+  const heading = ((await more.locator('h2').textContent().catch(() => '')) || '').trim();
+  const links = await more.locator('a.job-title-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  check('job page: "More …" under it, up to three, each to another job\'s page', /^More [a-z ]+$/.test(heading) && links.length >= 1 && links.length <= 3 && links.every((h) => /^\/gallery\/[a-z0-9-]+$/.test(h || '') && h !== firstJob.href), `${heading}: ${links.join(', ')}`);
+  await more.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => [...document.querySelectorAll('section[aria-labelledby="more-h"] img')].length > 0 && [...document.querySelectorAll('section[aria-labelledby="more-h"] img')].every((i) => i.complete), null, { timeout: 10000 }).catch(() => {});
+  const timing = await page.evaluate(() => {
+    const entry = (img) => performance.getEntriesByName(img.currentSrc)[0];
+    const inMore = (img) => !!img.closest('section[aria-labelledby="more-h"]');
+    const own = [...document.querySelectorAll('article img')].filter((i) => !inMore(i)).map(entry).filter(Boolean);
+    const others = [...document.querySelectorAll('article img')].filter(inMore).map(entry).filter(Boolean);
+    return { own: own.length, others: others.length, ownDone: Math.round(Math.max(...own.map((e) => e.responseEnd))), othersStart: Math.round(Math.min(...others.map((e) => e.startTime))) };
+  });
+  check('job page: the "More" photos start only after the job\'s own photos arrive', timing.own > 0 && timing.others > 0 && timing.othersStart >= timing.ownDone, JSON.stringify(timing));
+  const kinds = [];
+  for (const href of links) {
+    await page.goto(`${BASE}${href}`, { waitUntil: 'networkidle' });
+    kinds.push(((await page.locator('article p.tag').first().textContent()) || '').trim());
+  }
+  check('job page: the "More" jobs are the same kind of work', kinds.length > 0 && kinds.every((k) => k === tag), `${tag}: ${kinds.join(', ')}`);
+  check('job page "More": no script errors', besides404(errors).length === 0, errors.join(' | '));
   await ctx.close();
 }
 

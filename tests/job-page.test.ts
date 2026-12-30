@@ -241,6 +241,15 @@ test('the page preloads its photos with the same srcset and sizes the page uses'
   assert.doesNotMatch(preloads[1], /fetchpriority/);
 });
 
+test('a job page suggests up to three more of the same kind, and none when there are none', () => {
+  const j = (id: string, category: string) => ({ id, category });
+  const list = [j('a', 'tub'), j('b', 'sink'), j('c', 'tub'), j('d', 'tub'), j('e', 'tub'), j('f', 'tub'), j('g', 'other')];
+  assert.deepEqual(client.moreLike(list[0], list).map((x) => x.id), ['c', 'd', 'e'], 'the next three of its kind');
+  assert.deepEqual(client.moreLike(list[5], list).map((x) => x.id), ['a', 'c', 'd'], 'then from the top');
+  assert.deepEqual(client.moreLike(list[1], list), [], 'the only sink: no section');
+  assert.deepEqual(client.moreLike(j('new', 'tub'), list).map((x) => x.id), ['a', 'c', 'd'], 'a job too new for the list');
+});
+
 test('the share picture address changes when the photos do', () => {
   const a = toJob(ROW, SB_ENV)!;
   const b = toJob({ ...ROW, after_image_url: '/images/gallery/sink-01-after.jpg' }, SB_ENV)!;

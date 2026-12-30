@@ -78,3 +78,13 @@ export const TYPE_FOR_CATEGORY: Record<string, string> = {
   repair: 'Repair',
   other: 'Other surface',
 };
+
+/**
+ * Up to three other jobs of the same kind, for under a job's page: the ones after
+ * it in the gallery's order, then from the top. None when it is the only one.
+ */
+export function moreLike<T extends { id: string; category: string }>(job: T, list: T[]): T[] {
+  const same = list.filter((j) => j.category === job.category);
+  const at = same.findIndex((j) => j.id === job.id);
+  return (at >= 0 ? [...same.slice(at + 1), ...same.slice(0, at)] : same.filter((j) => j.id !== job.id)).slice(0, 3);
+}
