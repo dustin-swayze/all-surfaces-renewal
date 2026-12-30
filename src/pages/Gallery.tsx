@@ -274,11 +274,12 @@ export function Gallery() {
         </p>
 
         <ul className="job-grid mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2" data-filtered={filtered ? '' : undefined}>
-          {shown.map((j) => (
+          {shown.map((j, i) => (
             <li key={j.id} className="job" data-job={j.id}>
               <JobCard
                 job={j}
                 href={jobPath(j)}
+                first={i === 0 ? 'lead' : i === 1}
                 mediaRef={(el) => {
                   if (el) mediaRefs.current.set(j.id, el);
                   else mediaRefs.current.delete(j.id);

@@ -1,12 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as client from '../src/lib/jobs.ts';
+import { imgAttrs } from '../src/lib/images.ts';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   allowedImage,
   clearPageCache,
   fillShell,
   idPrefixFromSlug,
   jobSlug,
+  JOB_PHOTO_SIZES,
+  photoSrcset,
   renderJobPage,
   shareVersion,
   slugWords,
@@ -210,6 +214,31 @@ test('without the shell the page still carries the link preview tags', async () 
   assert.equal(page.status, 200);
   assert.ok(page.body.includes('<meta property="og:title" content="Green tub and surround refinished to white" />'));
   assert.match(page.body, /og:image" content="https:\/\/allsurfacefix\.com\/og\/jobs\//, 'an unknown host never becomes the picture address');
+});
+
+test('the page preloads its photos with the same srcset and sizes the page uses', async () => {
+  // Same rules as src/lib/images.ts, for every original photo, the v2 uploads and older uploads.
+  const urls = [
+    ...readdirSync(new URL('../public/images/gallery/', import.meta.url))
+      .filter((f) => f.endsWith('.jpg'))
+      .map((f) => `/images/gallery/${f}`),
+    `${SB}/storage/v1/object/public/asr-gallery/v2/sink/1a2b3c4d-1-after-1600x1200.jpg`,
+    `${SB}/storage/v1/object/public/asr-gallery/v2/sink/1a2b3c4d-2-before-1199x1600.jpg`,
+    `${SB}/storage/v1/object/public/asr-gallery/v2/bathtub/1a2b3c4d-1-after-640x480.jpg`,
+    `${SB}/storage/v1/object/public/asr-gallery/bathtub/1777918175797-after-old-name.jpg`,
+    '/images/gallery/not-a-known-photo.jpg',
+  ];
+  assert.ok(urls.length > 20);
+  for (const url of urls) assert.equal(photoSrcset(url), imgAttrs(url, '').srcSet ?? null, url);
+  const jobTsx = readFileSync(new URL('../src/pages/Job.tsx', import.meta.url), 'utf8');
+  assert.equal(JOB_PHOTO_SIZES, /const SIZES = '([^']+)'/.exec(jobTsx)?.[1]);
+
+  clearPageCache();
+  const res = await renderJobPage({ slug: jobSlug(ROW), env: ENV, headers: HEADERS, fetchImpl: fakeFetch([ROW]) });
+  const preloads = res.body.match(/<link rel="preload" as="image"[^>]*>/g) ?? [];
+  assert.equal(preloads.length, 2);
+  assert.match(preloads[0], /imagesrcset="\/images\/gallery\/opt\/bathtub-01-after-480\.webp 480w, [^"]+" imagesizes="[^"]+" fetchpriority="high"/);
+  assert.doesNotMatch(preloads[1], /fetchpriority/);
 });
 
 test('the share picture address changes when the photos do', () => {

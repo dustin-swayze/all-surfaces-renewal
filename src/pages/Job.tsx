@@ -161,6 +161,7 @@ export function Job() {
             <div key={job.id} className={`photo ${aspectFor(job.afterImage)}`}>
               <img
                 {...imgAttrs(job.afterImage, SIZES)}
+                {...({ fetchpriority: 'high' } as Record<string, string>)}
                 alt={altFor(job.afterImage, 'finished', job.title)}
                 decoding="async"
                 onLoad={imgAttrs(job.afterImage, '').width ? undefined : (e) => fitFrame(e, e.currentTarget.parentElement)}

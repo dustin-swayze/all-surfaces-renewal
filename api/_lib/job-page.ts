@@ -11,8 +11,8 @@
  * from photos on this site or in the site's own gallery bucket.
  *
  * No imports, so the unit tests can load it directly. The slug rules are a copy
- * of src/lib/jobs.ts (the function can't import from src/); the tests check the
- * two agree.
+ * of src/lib/jobs.ts and the photo rules of src/lib/images.ts (the function
+ * can't import from src/); the tests check each pair agrees.
  */
 
 export const SITE_URL = "https://allsurfacefix.com";
@@ -185,6 +185,63 @@ export function shareImageUrl(job: Job, origin: string | null): string {
   return `${base}/og/jobs/${job.id.slice(0, 8)}-${shareVersion(job)}.jpg`;
 }
 
+// ---------------------------------------------------------------- photos (same rules as src/lib/images.ts)
+// The page's photo is drawn by its script, so on its own the browser would only ask for it
+// once the scripts had run. The head gets a preload for each photo instead, with the same
+// srcset and sizes as the page's <img> (so each is fetched once), and they come down
+// alongside the scripts.
+const LOCAL = "/images/gallery/";
+/** Widths of the original photos that have WebP copies in /images/gallery/opt. */
+const LOCAL_WIDTHS: Record<string, number> = {
+  "bathroom-01-after": 1200,
+  "bathroom-01-before": 1200,
+  "bathroom-02-after": 1600,
+  "bathroom-02-before": 1600,
+  "bathroom-03-after": 1200,
+  "bathroom-03-before": 1200,
+  "bathtub-01-after": 1200,
+  "bathtub-01-before": 1200,
+  "countertop-01-after": 1600,
+  "countertop-01-before": 1600,
+  "countertop-02-after": 1600,
+  "countertop-02-before": 1600,
+  "showcase-01-clawfoot-feet": 1600,
+  "showcase-02-clawfoot-stone": 1600,
+  "showcase-03-clawfoot-red": 1600,
+  "showcase-04-gray-sink": 1600,
+  "sink-01-after": 1600,
+  "sink-01-before": 1600,
+  "sink-02-after": 1199,
+  "sink-02-before": 1200,
+};
+const V2 = /\/asr-gallery\/v2\/[^/?#]+\/[^/?#]+-(?:after|before)-(\d{1,5})x(\d{1,5})\.jpe?g$/i;
+/** The page's photo sizes (SIZES in src/pages/Job.tsx). */
+export const JOB_PHOTO_SIZES = "(min-width: 1024px) 680px, 94vw";
+
+/** The srcset the page's <img> has for this photo; null when it has none (it is used as it is). */
+export function photoSrcset(url: string): string | null {
+  if (url.startsWith(LOCAL)) {
+    const base = url.slice(LOCAL.length).replace(/\.(jpe?g|png)$/i, "");
+    const w = LOCAL_WIDTHS[base];
+    if (!w) return null;
+    return [480, 800, Math.min(1200, w)].map((x) => `${LOCAL}opt/${base}-${x}.webp ${x}w`).join(", ");
+  }
+  const m = V2.exec(url);
+  if (!m || !Number(m[1]) || !Number(m[2])) return null;
+  const w = Number(m[1]);
+  const stem = url.replace(/\.jpe?g$/i, "");
+  return [...[480, 800, 1200].filter((x) => x < w).map((x) => `${stem}-${x}.webp ${x}w`), `${url} ${w}w`].join(", ");
+}
+
+/** A preload for one of the job's photos; the finished one first in line. */
+export function photoPreload(url: string, first: boolean): string {
+  const srcset = photoSrcset(url);
+  const priority = first ? ' fetchpriority="high"' : "";
+  return srcset
+    ? `<link rel="preload" as="image" imagesrcset="${esc(srcset)}" imagesizes="${JOB_PHOTO_SIZES}"${priority} />`
+    : `<link rel="preload" as="image" href="${esc(url)}"${priority} />`;
+}
+
 export function jobHead(job: Job, origin: string | null): string {
   const canonical = `${SITE_URL}/gallery/${job.slug}`;
   const title = esc(`${job.title} | ${BRAND}`);
@@ -213,6 +270,8 @@ export function jobHead(job: Job, origin: string | null): string {
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
     `<meta name="twitter:image:alt" content="${alt}" />`,
+    photoPreload(job.after, true),
+    ...(job.before ? [photoPreload(job.before, false)] : []),
   ].join("\n    ");
 }
 

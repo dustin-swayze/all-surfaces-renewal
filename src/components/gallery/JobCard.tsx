@@ -10,22 +10,29 @@ function Photo({
   label,
   sizes,
   wide = false,
+  load = 'lazy',
 }: {
   src: string;
   alt: string;
   label: string;
   sizes: string;
   wide?: boolean;
+  load?: Load;
 }) {
+  // fetchpriority is passed as a plain attribute (React 18 does not know the prop).
+  const hints = load === 'high' ? { loading: 'eager', fetchpriority: 'high' } : { loading: load };
   return (
     <div className={`photo ${wide ? 'aspect-[8/5]' : 'aspect-[4/5]'}`}>
-      <img {...imgAttrs(src, sizes)} alt={alt} loading="lazy" decoding="async" />
+      <img {...imgAttrs(src, sizes)} alt={alt} {...(hints as Record<string, string>)} decoding="async" />
       <span className="photo-label" aria-hidden="true">
         {label}
       </span>
     </div>
   );
 }
+
+/** lazy: most cards. eager: a card on the first screen. high: the first card's finished photo, usually the page's largest. */
+type Load = 'lazy' | 'eager' | 'high';
 
 /**
  * One job: before and after side by side, each labeled (works without
@@ -40,6 +47,7 @@ export function JobCard({
   href,
   mediaRef,
   className = '',
+  first,
 }: {
   job: GalleryItem;
   stack?: boolean;
@@ -48,7 +56,11 @@ export function JobCard({
   /** The photo block, for the gallery lightbox's view transition. */
   mediaRef?: Ref<HTMLDivElement>;
   className?: string;
+  /** On the first screen: load the photos at once, not when scrolled to; "lead" also puts the finished photo first in line. */
+  first?: 'lead' | boolean;
 }) {
+  const load: Load = first === 'lead' ? 'eager' : first ? 'eager' : 'lazy';
+  const afterLoad: Load = first === 'lead' ? 'high' : load;
   return (
     <figure className={className}>
       <div ref={mediaRef} className={`job-media ${stack ? 'photo-stack' : ''}`}>
@@ -59,12 +71,14 @@ export function JobCard({
               alt={altFor(job.beforeImage, 'before', job.title)}
               label="Before"
               sizes="(min-width: 1024px) 280px, (min-width: 640px) 25vw, 50vw"
+              load={load}
             />
             <Photo
               src={job.afterImage}
               alt={altFor(job.afterImage, 'after', job.title)}
               label="After"
               sizes="(min-width: 1024px) 280px, (min-width: 640px) 25vw, 50vw"
+              load={afterLoad}
             />
           </div>
         ) : (
@@ -74,6 +88,7 @@ export function JobCard({
             label="Finished"
             sizes="(min-width: 1024px) 560px, (min-width: 640px) 50vw, 100vw"
             wide
+            load={afterLoad}
           />
         )}
         {action}
