@@ -1,14 +1,22 @@
 import { Link } from 'react-router-dom';
 import { ArrowText } from '../components/site/ArrowText';
 import { ProcessSteps } from '../components/motion/ProcessSteps';
+import { PhotoPair } from '../components/gallery/JobCard';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteCta } from '../components/site/QuoteCta';
+import { galleryItems } from '../data/galleryItems';
 import { services } from '../data/services';
 import { useGalleryItems } from '../hooks/useGalleryItems';
 import { imgAttrs } from '../lib/images';
 import type { GalleryCategory } from '../types';
 
 const MATERIALS = ['Porcelain', 'Fiberglass', 'Acrylic', 'Cultured marble', 'Laminate', 'Tile'];
+
+/** Half the page on wide screens, then half of that per photo. */
+const PAIR_SIZES = '(min-width: 1152px) 270px, (min-width: 768px) 24vw, 46vw';
+
+/** A service's before-and-after pair, from the site's own gallery list. */
+const pairFor = (id: string | undefined) => (id ? galleryItems.find((g) => g.id === id && g.beforeImage) : undefined);
 
 /** Which gallery filter shows each service's own jobs, and what to call them. */
 const JOBS_FOR: Record<string, { category: GalleryCategory; noun: string }> = {
@@ -84,7 +92,16 @@ export function Services() {
                 })()}
               </div>
             </div>
-            {s.photo ? (
+            {pairFor(s.job) ? (
+              <div className="photo-stack">
+                <PhotoPair
+                  before={pairFor(s.job)!.beforeImage!}
+                  after={pairFor(s.job)!.afterImage}
+                  title={pairFor(s.job)!.title}
+                  sizes={PAIR_SIZES}
+                />
+              </div>
+            ) : s.photo ? (
               <div className="photo-stack">
                 <div className="photo aspect-[4/3]">
                   <img

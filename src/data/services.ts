@@ -7,6 +7,12 @@ import type { Service } from '../types';
  * placeholder copy.
  *
  * `title` is what the quote form sends to /api/submit-quote as serviceType.
+ *
+ * `job`: the strongest before-and-after pair the gallery has for that kind of
+ * work, with no words written on the photos and no view into the customer's
+ * rooms. Left out for that reason: bathroom-01 (a scribbled arrow on the before),
+ * bathroom-03 and sink-02 ("Before" and "After" written on them) and
+ * countertop-02 (looks through a doorway into the living room).
  */
 export const services: Service[] = [
   {
@@ -20,7 +26,7 @@ export const services: Service[] = [
       'A fraction of the cost of a replacement',
       'No demolition',
     ],
-    photo: { file: 'bathtub-01-after.jpg', alt: 'Formerly green bathtub and surround, refinished white' },
+    job: 'bathtub-01',
   },
   {
     id: 'countertop-resurfacing',
@@ -28,7 +34,7 @@ export const services: Service[] = [
     short: 'Tired laminate, cultured marble or tile counters given a new, sealed surface.',
     long: 'A durable coating is bonded over your existing counter, leaving a smooth, sealed finish made for daily use.',
     points: ['Easy-to-clean finish', 'Custom colors and patterns', 'No demolition'],
-    photo: { file: 'countertop-01-after.jpg', alt: 'Kitchen counters beside the stove after resurfacing, in a dark speckled finish' },
+    job: 'countertop-01',
   },
   {
     id: 'sink-repair',
@@ -36,7 +42,7 @@ export const services: Service[] = [
     short: 'Chips and wear on porcelain, fiberglass and acrylic sinks, repaired and refinished.',
     long: 'Chips, cracks and surface wear on kitchen and bathroom sinks can be repaired. The finish is color-matched so the repair blends in.',
     points: ['Chip and crack repair', 'Color-matched finish', 'Porcelain, fiberglass and acrylic'],
-    photo: { file: 'sink-01-after.jpg', alt: 'Porcelain sink refinished bright white' },
+    job: 'sink-01',
   },
   {
     id: 'bathroom-surface-restoration',
@@ -44,7 +50,7 @@ export const services: Service[] = [
     short: 'Tile surrounds, vanity tops and shower pans renewed, so the whole bathroom matches.',
     long: 'Tub, surround, vanity and fixtures refinished together, for one consistent look without a remodel.',
     points: ['Whole-bathroom refresh', 'Works with your existing tile and fixtures', 'Modern color options'],
-    photo: { file: 'bathroom-03-after.jpg', alt: 'Tub and tile surround refinished together in one color' },
+    job: 'bathroom-02',
   },
   {
     id: 'chip-crack-repair',
@@ -52,7 +58,8 @@ export const services: Service[] = [
     short: 'Spot repairs on tubs, counters, sinks and appliances when the rest of the surface is sound.',
     long: "When damage doesn't need a full refinish, a spot repair restores how it works and how it looks, for less.",
     points: ['Lower cost than a full refinish', 'Color-matched to the surface around it'],
-    // The photo has "After" written across its middle, so only the bowl below it shows.
+    // No clean pair for spot repairs: the one repair job has "Before" and "After" written
+    // across its photos, so only the finished bowl, below the word, shows.
     photo: {
       file: 'sink-02-after.jpg',
       alt: 'Close-up of a sink bowl after its chips were filled and the surface refinished',

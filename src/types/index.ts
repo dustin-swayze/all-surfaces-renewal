@@ -11,6 +11,11 @@ export interface Service {
   /** Two-sentence description for the Services page. */
   long: string;
   points: string[];
+  /**
+   * A gallery job of this kind (an id in src/data/galleryItems.ts), shown as its
+   * before and after side by side. Where there is none, `photo`.
+   */
+  job?: string;
   /** A real after-photo of this kind of job, if there is one (a file in /images/gallery). */
   photo?: {
     file: string;
