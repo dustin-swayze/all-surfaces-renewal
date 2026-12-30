@@ -1,5 +1,6 @@
-// QA sweep: every route at five widths. Reports console errors, CSP violations, failed requests,
-// sideways overflow, broken images, heading and link problems, and axe violations; can save screenshots.
+// QA sweep: every route at six widths. Reports console errors, CSP violations, failed requests,
+// sideways overflow, broken images, heading and link problems, link arrows split from their words,
+// "Tri-Cities" split across lines, and axe violations; can save screenshots.
 //
 //   PORT=3000 node scripts/serve-dist.mjs --api=stub
 //   PLAYWRIGHT=file:///…/node_modules/playwright/index.mjs AXE=C:/…/node_modules/axe-core/axe.min.js \
@@ -23,13 +24,60 @@ const SHOTS = flag('shots');
 const out = join(root, 'docs', 'review', 'media', 'qa', LABEL);
 mkdirSync(join(out, 'shots'), { recursive: true });
 
-// Width, height, pixel ratio, phone-like.
-const SIZES = [[360, 780, 2, true], [390, 844, 2, true], [768, 1024, 1, true], [1024, 768, 1, false], [1440, 900, 1, false]];
+// Width, height, pixel ratio, phone-like. 430 is the widest phones, where a line can end in a new place.
+const SIZES = [[360, 780, 2, true], [390, 844, 2, true], [430, 932, 2, true], [768, 1024, 1, true], [1024, 768, 1, false], [1440, 900, 1, false]];
 const AXE_AT = new Set([390, 1440]);
 const PHONE = '14238637041';
 const EMAIL = 'allsurfacesrenewal@gmail.com';
 
 const slug = (p) => (p === '/' ? 'home' : p.replace(/^\//, '').replace(/[^\w-]+/g, '-'));
+
+/**
+ * In the page: text that must not wrap apart. A link's trailing arrow must sit right after its
+ * last word, on the same line (not alone on the next line, not off at the right edge), and
+ * "Tri-Cities" must not break after its hyphen.
+ */
+const wrapFacts = () => {
+  const arrows = [];
+  for (const el of document.querySelectorAll('a, button')) {
+    const arr = [...el.querySelectorAll('span')].find((s) => s.textContent.trim() === '→' && !s.querySelector('span'));
+    const ar = arr?.getBoundingClientRect();
+    if (!ar?.width) continue;
+    let last = null; // the last character before the arrow
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (arr.contains(n)) break;
+      for (let i = n.textContent.length - 1; i >= 0; i--) {
+        if (!/[\s\u00a0]/.test(n.textContent[i])) {
+          last = [n, i];
+          break;
+        }
+      }
+    }
+    if (!last) continue;
+    const r = document.createRange();
+    r.setStart(last[0], last[1]);
+    r.setEnd(last[0], last[1] + 1);
+    const cr = r.getBoundingClientRect();
+    const overlap = Math.min(cr.bottom, ar.bottom) - Math.max(cr.top, ar.top);
+    const gap = Math.round(ar.left - cr.right);
+    if (overlap < 0.5 * Math.min(cr.height, ar.height) || gap < -2 || gap > 20) {
+      arrows.push(`"${el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)}": ${overlap > 0 ? `${gap}px after the words` : 'on a line of its own'}`);
+    }
+  }
+  const names = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    for (let i = n.textContent.indexOf('Tri-Cities'); i >= 0; i = n.textContent.indexOf('Tri-Cities', i + 1)) {
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + 'Tri-Cities'.length);
+      const rects = [...r.getClientRects()].filter((x) => x.width > 0);
+      if (rects.length > 1 && Math.abs(rects[0].top - rects.at(-1).top) > 2) names.push(`"${n.parentElement.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)}"`);
+    }
+  }
+  return { arrows, names };
+};
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const results = [];
 const links = new Map(); // href -> Set of pages it appears on
@@ -105,6 +153,14 @@ for (const [w, h, dpr, mobile] of SIZES) {
     if (facts.h1 !== 1) issues.push(`${facts.h1} h1 elements`);
     if (facts.emptyLinks) issues.push(`${facts.emptyLinks} links or buttons with no accessible name`);
     for (const c of facts.csp) issues.push(`CSP: ${c}`);
+    // With and without reduced motion: the arrow links' layout once depended on the motion setting.
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      await page.emulateMedia({ reducedMotion });
+      const wrap = await page.evaluate(wrapFacts);
+      for (const a of wrap.arrows) issues.push(`arrow apart from its words (${reducedMotion} motion): ${a}`);
+      for (const n of wrap.names) issues.push(`"Tri-Cities" split across two lines: ${n}`);
+    }
+    await page.emulateMedia({ reducedMotion: null });
     for (const href of facts.links) {
       if (!links.has(href)) links.set(href, new Set());
       links.get(href).add(route);
