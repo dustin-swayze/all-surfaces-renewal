@@ -38,7 +38,7 @@ export const ROUTES: RouteMeta[] = [
     path: '/services',
     file: 'services.html',
     image: 'services.jpg',
-    imageAlt: 'Repair and refinishing, in your home. Beside it, worn laminate kitchen counters before and after resurfacing.',
+    imageAlt: 'Repair and refinishing, in your home. Beside it, white kitchen counters before and after resurfacing in a dark speckled finish.',
     title: `Services: Tub, Tile, Sink & Countertop Refinishing | ${brand}`,
     description:
       'Six kinds of refinishing and repair: bathtubs, countertops, sinks, tile surrounds, chip and crack repair, fiberglass and porcelain. No demolition.',
@@ -59,7 +59,7 @@ export const ROUTES: RouteMeta[] = [
     path: '/gallery',
     file: 'gallery.html',
     image: 'gallery.jpg',
-    imageAlt: 'Before and after, our own jobs. Beside it, a ceramic tile tub surround before and after refinishing.',
+    imageAlt: 'Before and after, our own jobs. Beside it, a green tub and surround before and after refinishing white.',
     title: `Before & After Gallery: Our Own Jobs | ${brand}`,
     description:
       'Real before-and-after photos of our own jobs: bathtubs, tile surrounds, countertops and sinks across the Tri-Cities. No stock images.',

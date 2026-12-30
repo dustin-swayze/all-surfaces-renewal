@@ -22,12 +22,13 @@ mkdirSync(out, { recursive: true });
 const phone = readFileSync(join(root, 'src', 'data', 'site.ts'), 'utf8').match(/\(\d{3}\) \d{3}-\d{4}/)?.[0];
 if (!phone) throw new Error('phone number not found in src/data/site.ts');
 
-// Each page's <h1> as it appears on the site: [before, underlined phrase, after].
+// Each page's <h1> as it appears on the site: [before, underlined phrase, after]. Jobs: clean pairs only,
+// no words or scribbles on the photos and no view into the customer's rooms (as src/data/services.ts).
 const CARDS = [
   { id: 'home', h1: ['Your tub, tile and counters, ', 'refinished in place', '. Not torn out.'], job: 'bathtub-01' },
-  { id: 'services', h1: ['Repair and refinishing, ', 'in your home', ''], job: 'countertop-02' },
+  { id: 'services', h1: ['Repair and refinishing, ', 'in your home', ''], job: 'countertop-01' },
   { id: 'before-you-book', h1: ['Straight answers ', 'before you book', ''], photo: 'showcase-04-gray-sink' },
-  { id: 'gallery', h1: ['Before and after, ', 'our own jobs', ''], job: 'bathroom-01' },
+  { id: 'gallery', h1: ['Before and after, ', 'our own jobs', ''], job: 'bathtub-01' },
   { id: 'about', h1: ['A local refinishing trade, ', '11 years', ' in'], photo: 'showcase-03-clawfoot-red' },
   { id: 'service-area', h1: ['Serving ', 'the Tri-Cities', ' and the surrounding areas'], job: 'bathroom-02' },
   { id: 'reviews', h1: ['What customers ', 'say', ''], job: 'bathroom-02' },

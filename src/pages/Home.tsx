@@ -17,7 +17,9 @@ import { keepNames } from '../lib/keep-names';
 const hero = job('bathtub-01');
 
 /** The row of jobs under the hero, chosen for variety: a counter, a sink, a surround. */
-const CURATED = ['countertop-02', 'sink-01', 'bathroom-01'].map(job);
+// Clean pairs only: no words or scribbles on the photos, no view into the customer's rooms
+// (countertop-02 looks into the living room; bathroom-01's before has a scribbled arrow).
+const CURATED = ['countertop-01', 'sink-01', 'bathroom-02'].map(job);
 const ORIGINAL_PHOTOS = new Set(galleryItems.map((j) => j.afterImage));
 
 /**
