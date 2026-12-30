@@ -1,9 +1,19 @@
 import { Link } from 'react-router-dom';
 import { PageIntro } from '../components/site/PageIntro';
 import { QuoteForm } from '../components/quote/QuoteForm';
+import { ReviewCard } from '../components/reviews/ReviewCard';
 import { siteConfig } from '../data/site';
+import { useReviews } from '../hooks/useReviews';
+import type { Review } from '../types';
+
+/** A five-star review short enough for the sidebar, preferring one about price or time. */
+function pickReview(reviews: Review[]): Review | undefined {
+  const short = reviews.filter((r) => r.rating >= 5 && r.text.length <= 240);
+  return short.find((r) => /upfront|pric|afford|on time|timely/i.test(r.text)) ?? short[0];
+}
 
 export function Quote() {
+  const review = pickReview(useReviews().reviews);
   return (
     <>
       <PageIntro
@@ -68,6 +78,17 @@ export function Quote() {
               →
             </span>
           </Link>
+
+          {review ? (
+            <section aria-labelledby="said-h" className="mt-10">
+              <h2 id="said-h" className="text-2xl">
+                From a customer
+              </h2>
+              <div className="mt-4">
+                <ReviewCard review={review} />
+              </div>
+            </section>
+          ) : null}
         </aside>
       </div>
     </>

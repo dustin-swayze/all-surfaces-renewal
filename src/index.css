@@ -561,12 +561,9 @@
     background: var(--brand);
     border-radius: inherit;
     transform-origin: left center;
-    transform: scaleX(0.3333);
+    transform: scaleX(0.5);
   }
-  .progress-fill[data-step='2'] {
-    transform: scaleX(0.6667);
-  }
-  .progress-fill[data-step='3'],
+  .progress-fill[data-step='2'],
   .progress-fill[data-step='done'] {
     transform: scaleX(1);
   }
@@ -715,6 +712,34 @@
   .ba-help {
     font-size: 0.92rem;
     color: var(--muted);
+  }
+
+  /* ------------------------------------------------------------ home hero */
+  /* Phones: headline, then the before/after, then the words and buttons, so the
+     slider is on the first screen. From 1024 px: words left, slider right,
+     the words centred against it. */
+  .hero {
+    display: grid;
+    gap: 2rem;
+  }
+  @media (min-width: 1024px) {
+    .hero {
+      grid-template-columns: 1.05fr 1fr;
+      grid-template-rows: 1fr auto auto 1fr;
+      grid-template-areas: '. media' 'head media' 'body media' '. media';
+      column-gap: 3rem;
+      row-gap: 0;
+    }
+    .hero-head {
+      grid-area: head;
+    }
+    .hero-body {
+      grid-area: body;
+    }
+    .hero-media {
+      grid-area: media;
+      align-self: center;
+    }
   }
 
   /* ------------------------------------------- before you book: questions */

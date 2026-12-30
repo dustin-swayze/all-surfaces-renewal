@@ -73,7 +73,7 @@ export function PhotoPicker({
         Photos (optional)
       </p>
       <p className="field-hint" id={`${id}-hint`}>
-        A wide shot and a close-up of the worst spot help us price it without a visit. Up to {PHOTO_LIMIT}.
+        A wide shot and a close-up of the worst spot show us the job before we talk. Up to {PHOTO_LIMIT}.
       </p>
       {photos.length > 0 ? (
         <ul className="photo-list" aria-labelledby={`${id}-label`}>

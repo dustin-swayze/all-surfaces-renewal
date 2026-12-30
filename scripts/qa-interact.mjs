@@ -188,8 +188,7 @@ const focused = (page) =>
   await page.fill('input[name="phone"]', '423-555-0100');
   await page.fill('input[name="email"]', 'test@example.com');
   await page.fill('input[name="city"]', 'Johnson City');
-  await cont.click();
-  await page.waitForTimeout(300);
+  check('quote: two steps, the second sends', (await page.locator('.stepper-head').textContent()).includes('Step 2 of 2'));
   await page.locator('input[name="contact"]').first().check();
   const posted = page.waitForResponse((r) => r.url().endsWith('/api/submit-quote'), { timeout: 10000 });
   await page.locator('button[type="submit"]', { hasText: 'Send my request' }).click();
@@ -231,9 +230,11 @@ if (process.env.PHOTOS) {
     await page.fill('input[name="name"]', 'Test Person');
     await page.fill('input[name="phone"]', '423-555-0100');
     await page.fill('input[name="city"]', 'Johnson City');
-    await cont.click();
     const row = await page.locator('dt', { hasText: 'Photos' }).count();
     check('quote photos: the summary lists the photos', row === 1);
+    // The server quietly drops forms sent within 2.5 s of appearing (a bot check);
+    // with two steps a script can get there sooner, a person can't.
+    await page.waitForTimeout(2600);
     const reqP = page.waitForRequest((r) => r.url().endsWith('/api/submit-quote'));
     const resP = page.waitForResponse((r) => r.url().endsWith('/api/submit-quote'), { timeout: 15000 });
     await page.locator('button[type="submit"]').click();

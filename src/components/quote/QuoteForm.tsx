@@ -14,7 +14,6 @@ const OTHER_TITLE = 'Other / not sure';
 const STEPS = [
   { name: 'The surface', fields: ['service', 'description'] as FieldName[] },
   { name: 'Your details', fields: ['name', 'phone', 'email', 'city'] as FieldName[] },
-  { name: 'How we reply', fields: [] as FieldName[] },
 ];
 
 const LABELS: Record<FieldName, string> = {
@@ -66,7 +65,7 @@ export function QuoteForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<Status>('idle');
   const [serverError, setServerError] = useState('');
-  const [summary, setSummary] = useState({ service: '', name: '', phone: '' });
+  const [summary, setSummary] = useState({ service: '' });
   const [done, setDone] = useState({ first: '', phrase: '' });
   const [run, setRun] = useState(0);
   const [photos, setPhotos] = useState<ShrunkPhoto[]>([]);
@@ -121,10 +120,7 @@ export function QuoteForm() {
     setDir(direction);
     setErrors({});
     setServerError('');
-    if (n === 3) {
-      const fd = getData();
-      setSummary({ service: serviceTitle(val(fd, 'service')), name: val(fd, 'name'), phone: val(fd, 'phone') });
-    }
+    if (n === STEPS.length) setSummary({ service: serviceTitle(val(getData(), 'service')) });
     setStep(n);
   }
 
@@ -140,7 +136,7 @@ export function QuoteForm() {
   async function onSubmit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     if (status === 'sending') return;
-    if (step < 3) {
+    if (step < STEPS.length) {
       onContinue();
       return;
     }
@@ -212,11 +208,11 @@ export function QuoteForm() {
     }
   }
 
-  // Steps 1-2 have no submit button, so the browser won't submit on Enter:
+  // Step 1 has no submit button, so the browser won't submit on Enter:
   // treat Enter in a one-line field as Continue.
   function onKeyDown(ev: KeyboardEvent<HTMLFormElement>) {
     const t = ev.target as HTMLElement;
-    if (ev.key !== 'Enter' || step >= 3 || ev.nativeEvent.isComposing) return;
+    if (ev.key !== 'Enter' || step >= STEPS.length || ev.nativeEvent.isComposing) return;
     if (t instanceof HTMLInputElement && t.type !== 'radio' && t.type !== 'checkbox') {
       ev.preventDefault();
       onContinue();
@@ -304,7 +300,7 @@ export function QuoteForm() {
 
       <div className="stepper-head">
         <p className="font-semibold">
-          Step {step} of 3: {STEPS[step - 1].name}
+          Step {step} of {STEPS.length}: {STEPS[step - 1].name}
         </p>
         <div className="progress" aria-hidden="true">
           <div className="progress-fill" data-step={step} />
@@ -454,13 +450,6 @@ export function QuoteForm() {
             />
           </div>
         </div>
-      </fieldset>
-
-      <fieldset className="step-panel" hidden={step !== 3}>
-        <legend className="sr-only">How we reply</legend>
-        <h2 ref={(el) => (titles.current[2] = el)} tabIndex={-1} className="step-title text-2xl font-semibold">
-          How we reply
-        </h2>
         <div className="field">
           <p className="field-label" id={pid('contact-label')}>How should we get back to you?</p>
           <div role="radiogroup" aria-labelledby={pid('contact-label')} className="mt-2 flex flex-wrap gap-2">
@@ -473,7 +462,7 @@ export function QuoteForm() {
           </div>
         </div>
         <div className="card-plain">
-          <h3 className="text-lg font-semibold">What we will send</h3>
+          <h3 className="text-lg font-semibold">The surface</h3>
           <dl className="mt-3 grid gap-3 text-[0.95rem]">
             <SummaryRow label="Service" value={summary.service} onChange={() => goTo(1, 'back')} />
             {photos.length > 0 ? (
@@ -483,8 +472,6 @@ export function QuoteForm() {
                 onChange={() => goTo(1, 'back')}
               />
             ) : null}
-            <SummaryRow label="Name" value={summary.name} onChange={() => goTo(2, 'back')} />
-            <SummaryRow label="Phone" value={summary.phone} onChange={() => goTo(2, 'back')} />
           </dl>
         </div>
       </fieldset>
@@ -498,7 +485,7 @@ export function QuoteForm() {
         {/* Distinct keys: if React reused one <button> and flipped its type to
             "submit" during the Continue click, the browser would then submit the
             form straight from step 2. */}
-        {step < 3 ? (
+        {step < STEPS.length ? (
           <button key="continue" type="button" className="btn btn-brand" onClick={onContinue}>
             Continue
           </button>

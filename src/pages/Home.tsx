@@ -34,13 +34,34 @@ export function Home() {
   return (
     <>
       <section className="tile-motif">
-        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-12 md:py-16 lg:grid-cols-[1.05fr_1fr] lg:items-center">
-          <div>
+        <div className="hero mx-auto max-w-6xl px-5 py-12 md:py-16">
+          <div className="hero-head">
             <p className="tag">Johnson City · Kingsport · Bristol</p>
             <h1 className="mt-4 text-[2.4rem] font-semibold sm:text-5xl md:text-[3.4rem]">
               Your tub, tile and counters, <span className="hl">refinished in place</span>. Not torn out.
             </h1>
-            <p className="lead mt-5">
+          </div>
+
+          <figure className="hero-media w-full max-w-xl justify-self-center lg:max-w-none">
+            <div className="photo-stack">
+              <BeforeAfter
+                before={{ src: hero.beforeImage!, alt: altFor(hero.beforeImage!, 'before', hero.title) }}
+                after={{ src: hero.afterImage, alt: altFor(hero.afterImage, 'after', hero.title) }}
+                label="Before and after: green bathtub and surround, refinished white"
+                sizes="(min-width: 1152px) 540px, (min-width: 1024px) 46vw, (min-width: 640px) 576px, 100vw"
+                aspect="aspect-[4/5] lg:aspect-[5/6]"
+                priority
+                hint
+              />
+            </div>
+            <figcaption className="mt-9 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <span className="font-semibold">{hero.title}</span>
+              <span className="ba-help">Drag or tap the photo to compare.</span>
+            </figcaption>
+          </figure>
+
+          <div className="hero-body">
+            <p className="lead lg:mt-5">
               An affordable alternative to replacing your bathtub, tile or countertops, backed by {siteConfig.years}{' '}
               years of experience. We repair and refinish the surface you already have, in your home.
             </p>
@@ -59,24 +80,6 @@ export function Home() {
               {siteConfig.hours}. Rather text? Choose “Text message” on the quote form.
             </p>
           </div>
-
-          <figure className="w-full max-w-xl justify-self-center lg:max-w-none">
-            <div className="photo-stack">
-              <BeforeAfter
-                before={{ src: hero.beforeImage!, alt: altFor(hero.beforeImage!, 'before', hero.title) }}
-                after={{ src: hero.afterImage, alt: altFor(hero.afterImage, 'after', hero.title) }}
-                label="Before and after: green bathtub and surround, refinished white"
-                sizes="(min-width: 1152px) 540px, (min-width: 1024px) 46vw, (min-width: 640px) 576px, 100vw"
-                aspect="aspect-[4/5] lg:aspect-[5/6]"
-                priority
-                hint
-              />
-            </div>
-            <figcaption className="mt-9 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <span className="font-semibold">{hero.title}</span>
-              <span className="ba-help">Drag or tap the photo to compare.</span>
-            </figcaption>
-          </figure>
         </div>
       </section>
 
