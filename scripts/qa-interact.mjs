@@ -1,0 +1,238 @@
+// Click-and-keyboard checks for the interactive parts: the phone menu, the
+// gallery filters and lightbox, the before/after slider, the skip link, reduced
+// motion, and both forms end to end. Run it only against the local server with
+// the stub API (node scripts/serve-dist.mjs --api=stub): it submits the forms,
+// so it refuses any other host. axe runs in each open state.
+//
+//   PLAYWRIGHT=file:///…/playwright/index.mjs AXE=…/axe.min.js \
+//     node scripts/qa-interact.mjs [--base=http://localhost:3000]
+
+const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const BASE = arg('base', 'http://localhost:3000');
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) {
+  console.error('qa-interact submits forms: run it against the local stub server only.');
+  process.exit(2);
+}
+const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+});
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok: !!ok, detail });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
+};
+
+async function newPage(opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...opts });
+  if (process.env.AXE) await ctx.addInitScript({ path: process.env.AXE });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  return { ctx, page, errors };
+}
+async function axe(page, label) {
+  if (!process.env.AXE) return;
+  const v = await page.evaluate(async () =>
+    (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((x) => `${x.id} x${x.nodes.length}`),
+  );
+  check(`axe: ${label}`, v.length === 0, v.join(', '));
+}
+const focused = (page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    return el ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}|${(el.textContent || '').trim().slice(0, 40)}` : '';
+  });
+
+// ---------------------------------------------------------------- skip link + menu
+{
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await page.keyboard.press('Tab');
+  check('first Tab lands on the skip link', /skip to content/i.test(await focused(page)), await focused(page));
+  await page.keyboard.press('Enter');
+  const inMain = await page.evaluate(() => !!document.activeElement?.closest('main') || document.activeElement?.tagName === 'MAIN');
+  check('skip link moves focus into main', inMain, await focused(page));
+
+  const summary = page.locator('details.menu > summary');
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  check('menu opens from the keyboard', await page.locator('details.menu').evaluate((d) => d.open));
+  const links = await page.locator('details.menu[open] a').count();
+  check('menu shows its links', links >= 6, `${links} links`);
+  await axe(page, 'home with the phone menu open');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  check('Escape closes the menu', !(await page.locator('details.menu').evaluate((d) => d.open)));
+  check('focus returns to the menu button', /menu/i.test(await focused(page)), await focused(page));
+  await summary.click();
+  await page.locator('details.menu[open] a', { hasText: 'Reviews' }).first().click();
+  await page.waitForURL('**/reviews');
+  const closed = await page
+    .waitForFunction(() => !document.querySelector('details.menu')?.open, null, { timeout: 2000 })
+    .then(() => true, () => false);
+  check('a menu link navigates and the menu closes', closed);
+  check('no script errors (menu)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- slider
+{
+  const { ctx, page } = await newPage();
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  const range = page.locator('input[type="range"]').first();
+  const v0 = Number(await range.inputValue());
+  await range.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  const v1 = Number(await range.inputValue());
+  check('slider moves with the arrow keys', v1 > v0, `${v0} -> ${v1}`);
+  await page.keyboard.press('Home');
+  check('Home sends the slider to the start', Number(await range.inputValue()) === Number(await range.getAttribute('min') ?? 0));
+  // The range input itself is visually hidden; pointer input goes to the photo.
+  const photo = page.locator('.ba').first();
+  await photo.scrollIntoViewIfNeeded();
+  const box = await photo.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.click(box.x + box.width * 0.8, y);
+  const v2 = Number(await range.inputValue());
+  check('a click on the photo moves the divider there', Math.abs(v2 - 80) <= 3, `value ${v2}`);
+  await page.mouse.move(box.x + box.width * 0.7, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.2, y, { steps: 10 });
+  await page.mouse.up();
+  const v3 = Number(await range.inputValue());
+  check('dragging the photo moves the divider', Math.abs(v3 - 20) <= 3, `value ${v3}`);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- gallery
+{
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await page.goto(`${BASE}/gallery`, { waitUntil: 'networkidle' });
+  const visible = () => page.locator('.job:visible').count();
+  const all = await visible();
+  const chip = page.locator('button.chip', { hasText: 'Countertops' });
+  await chip.click();
+  await page.waitForTimeout(400);
+  const some = await visible();
+  check('a filter chip narrows the gallery', some > 0 && some < all, `${all} -> ${some}`);
+  check('the chip reports its state', (await chip.getAttribute('aria-pressed')) === 'true');
+  await page.locator('button.chip').first().click();
+  await page.waitForTimeout(400);
+  check('"All" brings every job back', (await visible()) === all, `${await visible()}`);
+
+  const opener = page.locator('.job-open').first();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  check('Enter opens the lightbox', await page.locator('dialog[open]').count() === 1);
+  await axe(page, 'gallery with the lightbox open');
+  const t1 = await page.locator('dialog[open] h2, dialog[open] [id$="title"]').first().textContent().catch(() => '');
+  await page.locator('dialog[open] button', { hasText: 'Next' }).click();
+  await page.waitForTimeout(500);
+  const t2 = await page.locator('dialog[open] h2, dialog[open] [id$="title"]').first().textContent().catch(() => '');
+  check('Next goes to the next job', t1 && t2 && t1 !== t2, `${(t1 || '').trim().slice(0, 30)} -> ${(t2 || '').trim().slice(0, 30)}`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  check('Escape closes the lightbox', await page.locator('dialog[open]').count() === 0);
+  check('focus returns to a job in the grid', /button|a/.test((await focused(page)).split('|')[0]), await focused(page));
+  check('no script errors (gallery)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- reduced motion
+{
+  const { ctx, page } = await newPage({ reducedMotion: 'reduce' });
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  const moving = await page.evaluate(() => {
+    const slow = [];
+    for (const el of document.querySelectorAll('*')) {
+      const cs = getComputedStyle(el);
+      const t = Math.max(...cs.transitionDuration.split(',').map(parseFloat));
+      const a = Math.max(...cs.animationDuration.split(',').map(parseFloat));
+      if ((t > 0.02 && cs.transitionProperty !== 'none') || (a > 0.02 && cs.animationName !== 'none')) slow.push(el.className || el.tagName);
+    }
+    return slow.slice(0, 8);
+  });
+  check('reduced motion: nothing animates on the home page', moving.length === 0, moving.join(', '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- quote form (stub API)
+{
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/quote`, { waitUntil: 'networkidle' });
+  const cont = page.locator('button', { hasText: /^Continue$/ });
+  await cont.click();
+  await page.waitForTimeout(300);
+  const alert = page.locator('[role="alert"]');
+  check('quote: empty step 1 shows an error summary', await alert.count() > 0);
+  check('quote: focus moves to the error summary', /alert|err|there|problem|fix/i.test(await focused(page)) || (await page.evaluate(() => document.activeElement?.getAttribute('role'))) === 'alert', await focused(page));
+  await axe(page, 'quote with step 1 errors');
+  const service = page.locator('select[name="service"]');
+  const opts = await service.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+  await service.selectOption(opts[0]);
+  await page.fill('textarea[name="description"]', 'Test only: chipped tub, about five feet long.');
+  await cont.click();
+  await page.waitForTimeout(300);
+  check('quote: step 2 appears', await page.locator('input[name="name"]').isVisible());
+  await page.locator('button', { hasText: /^Back$/ }).click();
+  await page.waitForTimeout(200);
+  check('quote: Back keeps what was typed', (await page.inputValue('textarea[name="description"]')).startsWith('Test only'));
+  await cont.click();
+  await page.waitForTimeout(300);
+  await page.fill('input[name="name"]', 'Test Person');
+  await page.fill('input[name="phone"]', '423-555-0100');
+  await page.fill('input[name="email"]', 'test@example.com');
+  await page.fill('input[name="city"]', 'Johnson City');
+  await cont.click();
+  await page.waitForTimeout(300);
+  await page.locator('input[name="contact"]').first().check();
+  const posted = page.waitForResponse((r) => r.url().endsWith('/api/submit-quote'), { timeout: 10000 });
+  await page.locator('button[type="submit"]', { hasText: 'Send my request' }).click();
+  const res = await posted.catch(() => null);
+  check('quote: the form posts to /api/submit-quote', res?.status() === 200, `status ${res?.status()}`);
+  await page.waitForSelector('[role="status"]', { timeout: 5000 }).catch(() => null);
+  const done = (await page.locator('[role="status"]').first().textContent().catch(() => '')) || '';
+  check('quote: the thank-you panel shows', /Thanks, Test/.test(done), done.trim().slice(0, 60));
+  await axe(page, 'quote after sending');
+  check('no script errors (quote)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- review form (stub API)
+{
+  const { ctx, page, errors } = await newPage();
+  await page.goto(`${BASE}/leave-review`, { waitUntil: 'networkidle' });
+  const submit = page.locator('form button[type="submit"]');
+  await submit.click();
+  await page.waitForTimeout(300);
+  check('review: empty form shows an error summary', await page.locator('[role="alert"]').count() > 0);
+  await axe(page, 'review form with errors');
+  await page.fill('input[name="customer_name"]', 'Test Person');
+  await page.locator('input[name="rating"][value="5"]').focus();
+  await page.keyboard.press('Space');
+  check('review: a star rating can be picked from the keyboard', await page.locator('input[name="rating"][value="5"]').isChecked());
+  await page.fill('textarea[name="text"]', 'Test only: this review was sent to the local stub, not to the site.');
+  await page.fill('input[name="email"]', 'test@example.com');
+  const sel = page.locator('select[name="project_type"]');
+  const opts = await sel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+  if (opts.length) await sel.selectOption(opts[0]);
+  const posted = page.waitForResponse((r) => r.url().endsWith('/api/submit-review'), { timeout: 10000 });
+  await submit.click();
+  const res = await posted.catch(() => null);
+  check('review: the form posts to /api/submit-review', res?.status() === 200 || res?.status() === 201, `status ${res?.status()}`);
+  await page.waitForSelector('[role="status"]', { timeout: 5000 }).catch(() => null);
+  const done = (await page.locator('[role="status"]').first().textContent().catch(() => '')) || '';
+  check('review: the thank-you message shows', done.trim().length > 0, done.trim().slice(0, 60));
+  check('no script errors (review)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length} checks, ${failed.length} failed.`);
+process.exit(failed.length ? 1 : 0);
